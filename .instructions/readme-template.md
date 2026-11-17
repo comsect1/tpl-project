@@ -1,62 +1,100 @@
-# README Template
+# Universal Isomorphic README Standard
 
-The root `README.md` of a product repository is an external introduction. It
-tells a reader who does not know the Comsect1 Platform what the product is,
-where it sits, what it ships and under which terms. It is not the maintainer's
-entry point: that is `AGENTS.md` and the instruction indexes.
+Every repository root `README.md` across Comsect1 and downstream organizations
+is an external-facing technical specification. A reader who has never opened the
+repository must immediately understand **where the repository sits**, **how its
+code and scaffold are organized**, **what concrete deliverables it produces**,
+and **how a consumer adopts, links, mounts, or executes those deliverables**.
 
-Every product README follows the structure below, with these headings in this
-order. Keep the whole file to roughly one screen.
+Because every repository in the ecosystem obeys the same Comsect1 topological
+laws, every `README.md` follows **one isomorphic 6-section exposition
+structure** in fixed order, regardless of kind (`T1..T4`, Embedded
+`MDL`/`LIB`/`ASM`, `Umbrella`, or `Template`). Do not invent ad-hoc headings or
+reorder these sections. Keep the entire document scannable (typically 1-2
+screens).
 
-## Structure
+## Fixed Structure
 
-1. **Title:** `# <Product Name> (<ABBR>)`, the exact product name and its
-   abbreviation as the canon and the repository glossary spell them. No history
-   or version label (`reboot`, `legacy`, `v2`, `r{n}`) anywhere in the file.
-2. **Overview** (no heading, one paragraph under the title): what the product
-   is and what problem it solves.
-3. `## Place in the Comsect1 Platform`: the tier and the role, in one or two
-   sentences, as the Master Architecture Canon classifies the product.
-4. `## What it is not`: the product is domain-blind. Name what comes from
-   outside it (Providers, authored assets, the consumer) and state that it
-   knows no domain package.
-5. `## Deliverables`: the deliverable axes the repository issues (`RUNTIME`,
-   `SDK`, `PACKAGE`, `APPLICATION`) per target, at a high level; one line per
-   axis and target. No file inventories.
-6. `## Getting started`: install the SDK on a developer PC with the common SDK
-   tool it carries (`python -I <sdk_root>/tools/comsect1_sdk.pyz install-sdk
-   --source <sdk_root>`; `comsect1_sdk.pyz sync-installs --workspace <dir>`
-   installs every issued deliverable below `<dir>` that is not current) and
-   point to the SDK guide in `10_pkg/doc/`, which documents `install-sdk`,
-   `locate` and `sync-installs` with the version-keyed installed layout.
-7. `## Documentation`: links to the external-facing documents only: the SDK
-   and deliverable guides in `10_pkg/doc/` and the glossary. Do not link
-   `AGENTS.md`, `.instructions/` or a blueprint that holds machine-local
-   paths, commit hashes or decision history.
-8. `## License`: the SPDX identifier, a pointer to `LICENSE.md` and
-   `NOTICE.md`, whether released packages carry third-party notices, and the
-   copyright line `Copyright 2026 Kim Hyeongjeong (comsect1)`: the Apache-2.0
-   appendix form of `LICENSE.md`, which `NOTICE.md` repeats verbatim (never
-   "All rights reserved", which contradicts the Apache grant).
-9. `## Status`: the current version from `20_ops/version.json`, and that the
-   product is pre-1.0 while that is the case.
+1. **Title**: `# <Canonical Name> (<ID or ABBR>)`
+   The canonical repository/product name and identifier or abbreviation from
+   `comsect1.json`, `.gitmodules`, or the terminology register. Never include
+   history or work-revision labels (`reboot`, `legacy`, `v2`, `r{n}`).
+2. **Overview** (no heading; one paragraph immediately beneath the title):
+   What the repository is, what problem it solves, and the exact domain or
+   platform boundary it serves.
+3. `## 1. Architectural Position & Boundary`
+   State the exact classification (`Tier 1..4`, Embedded `MDL`/`LIB`/`ASM`,
+   `Umbrella`, or `Template`) and draw the hard authority boundary:
+   - What this repository **owns** (its authored logic, contracts, Providers, or
+     category index).
+   - What stays **outside** its boundary (e.g., domain logic outside a T2 Bridge;
+     standalone runtime/CLI outside a T3 Package; heap allocation, RTOS locks,
+     or board pinmux outside an Embedded `LIB`; unit project roots or member
+     implementation code outside an `Umbrella`).
+4. `## 2. Repository & Code Structure`
+   Explain the physical scaffold (`10_pkg/`, `20_ops/`, `30_cert/`, `90_temps/`,
+   `99_trash/` for unit repos; `<NN>_<category>/` + `.gitmodules` for umbrellas)
+   and the governed code layout:
+   - Exact `comsect1.json` Cell path(s) and language/standard (e.g.,
+     freestanding ISO C18 `-std=c17`, Rust 2021).
+   - How code is partitioned across the **4 physical Cell zones** (`membrane/`
+     `xpt_*` outward public API, `contract/` `pvo_*` passive types/constants &
+     required consumer operations, `core/` `cfg_`/`dat_` + `smo_ -> rmp_ ->
+     efx_` one-way pipeline, `capability/` `csr_`/`csf_`/`csp_`/`chf_`/`cbf_`
+     shared facilities), or across board/composition integration layers for
+     `ASM`/multi-expression workspaces.
+   - Build, configuration, and verification entrypoints (`CMakeLists.txt`,
+     `20_ops/tools/`, `20_ops/06_verification/wsb_unit.json`, etc.).
+5. `## 3. Deliverables`
+   Enumerate the **exact physical/logical artifacts** produced for consumers:
+   artifact kind/axis, build or CMake/package target name, output file format
+   (static `.a` archive, CMake library target `cmp::cmp_<unit>`, public header
+   `xpt_*.h`, shared `.dll`/`.so`, sealed `.policy.bin`, `PACKAGE`/`SDK`/`RUNTIME`
+   corpus with `.swidtag`, `.elf`/`.hex`/`.bin` image, or `.gitmodules` index),
+   and target triple / MCU ISA. No raw exhaustive test logs or temporary paths.
+6. `## 4. Consumer Integration & Usage`
+   Provide concrete, copy-pasteable instructions showing **how a consumer
+   acquires, configures, binds, and runs the deliverable** (see Kind Binding
+   Matrix below). Explicitly state required consumer-supplied inputs (compile-time
+   config header `cmp_*_config.h`, `CMP_*_CONFIG_DIR`, `pvo_*` injected port
+   struct, caller-allocated instance/arena buffer, SDK `mount-package`, or
+   recursive submodule clone).
+7. `## 5. Verification & Documentation`
+   State reproducible out-of-source verification commands (`comsect1-gate`,
+   `gate.py`, `build.py`, CMake/IAR/C-SPY, `wsb_fleet_verify.py`,
+   `text_format.py`) and relative Markdown links to existing repository
+   documents (`10_pkg/doc/`, `20_ops/06_verification/`, `README` indexes).
+8. `## 6. License`
+   State the exact SPDX identifier (e.g., `Apache-2.0`,
+   `LicenseRef-Hatbit-Proprietary`, `CC-BY-NC-ND-4.0`), copyright holder,
+   third-party or member-independence notice summary, and relative links to
+   `LICENSE.md` / `LICENSE` and `NOTICE.md`.
 
-## Rules
+## Isomorphic Kind Binding Matrix
 
-- Every claim comes from the repository's own documents or code. Do not
-  describe a capability the repository does not implement or document.
-- No internal content: no session or work history, no absolute or
-  machine-local paths, no agent or assistant process notes, no commit hashes,
-  no owner decision records. Move such content to `.instructions/local/` or
-  `20_ops/` and link it from `## Documentation` only when an external reader
-  needs it.
-- Relative links only, to files that exist in the repository.
-- The product name, the license statement, the copyright line and the version
-  must agree with the canon, the glossary, `LICENSE.md`, `NOTICE.md` and
-  `20_ops/version.json`.
-- `README.md` is authored text: it follows the text-format policy and is
-  checked by `python -I -B 20_ops/tools/text_format.py`.
+| Repository Kind | Deliverables (`## 3`) | Consumer Integration (`## 4`) |
+|---|---|---|
+| **T1 Foundation** | Spec corpus, JSON schemas, common C headers (`comsect1_provider.h`), checker | Pin as submodule under `10_pkg/deps/` or set tool root; verify tags/Cells |
+| **T2 Bridge / Engine / Tool** | `RUNTIME` (`<name>_abi.dll` + tag) and/or `SDK` (`comsect1_sdk.pyz`, archives, schemas) or CLI/GUI | `comsect1_sdk.pyz install-sdk` / `bundle-runtime` + C ABI lifecycle + external Provider mounting |
+| **T3 Domain Package** | `PACKAGE` corpus (`providers/*.dll`, `assets/*.policy.bin`, `.admission.bin`, `.swidtag`, SBOM) | `comsect1_sdk.pyz mount-package` onto bundled T2 `RUNTIME`, open via C ABI, invoke via consumer/T4 |
+| **T4 Application** | `APPLICATION` binary/bundle (`<app>.exe`, mounted runtime + domain packages) | Install/launch operator binary; supply domain project/workspace inputs |
+| **Embedded Driver (`MDL`)** | Static archive target (`cmp::cmp_drv_*`), `xpt_*.h` public header, register/IRQ abstraction | `add_subdirectory` + link `cmp::cmp_drv_*`; supply peripheral clocks, ISR wiring, critical-section/HAL config |
+| **Embedded Library (`LIB`)** | Static archive target (`cmp::cmp_lib_*`), `xpt_*.h` header, optional `CMP_*_CONFIG_DIR` schema | Link `cmp::cmp_lib_*`; supply `cmp_*_config.h`, `pvo_*` port operations, and caller-owned instance/arena RAM |
+| **Embedded Assembly (`ASM`)** | Per-board firmware images (`.elf`, `.hex`, `.bin`, `.map`) per target MCU | Configure board CMake entry out-of-source under `90_temps/build/` with IAR/GNU toolchain and flash/simulate |
+| **Umbrella** | `<NN>_<category>/` taxonomy and `.gitmodules` pinned member index (zero binaries) | `git clone --recurse-submodules` or selective `git submodule update --init <member>`; consume member repos independently |
+| **Template** | Instantiable folder scaffold, `.instructions/` common layer, `comsect1_maint/` sync tools | Fork/clone, complete `.instructions/fork-adoption.md`, and run `comsect1_maint/sync.py` |
 
-This file is a common instruction. Template synchronization may update it; a
-repository that needs a different README structure records the deviation in
-`.instructions/local/` instead of editing this file.
+## Formatting & Integrity Rules
+
+- Every claim, header name, target name, config macro, and file path MUST be
+  verified directly against files currently present in the repository.
+- No internal chatter: no session logs, no machine-local paths (`F:/...`,
+  `C:/Users/...`), no commit hashes, no AI workflow notes.
+- Relative Markdown links only (`./path/to/file`), verified to resolve inside the
+  repository.
+- Encoded in UTF-8 without BOM with LF (`\n`) line endings, verified by
+  `text_format.py` (or `.instructions/text-format.ps1` in umbrellas).
+
+This file is a common instruction synchronized from the template SSOT. A
+repository needing a local extension records it in `.instructions/local/`
+rather than altering the 6-section skeleton.

@@ -2,7 +2,7 @@
 
 Complete this checklist in the template-derived repository's first change:
 
-1. Replace template identity in `README.md` and `AGENTS.md`.
+1. Replace template identity in `README.md` (following [`readme-template.md`](./readme-template.md)'s isomorphic 6-section structure) and `AGENTS.md`.
 2. Record the template upstream URL and exact baseline commit.
 3. Select and record the downstream project's own license in accordance with
    `./.instructions/licensing-policy.md` before adding project material. The template
