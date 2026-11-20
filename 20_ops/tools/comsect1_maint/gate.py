@@ -44,6 +44,8 @@ _SETTINGS = maint_config.current() if maint_config.present() else None
 BASE_CONFIG = _SETTINGS.path_of(_SETTINGS.native_gate["config"]) \
     if _SETTINGS is not None and _SETTINGS.native_gate else None
 NATIVE_GATE = os.path.join(TOOLS_ROOT, "native_gate.py")
+# The failures of argument, registry and configuration checks: reported on stderr with exit 2.
+USAGE_ERRORS = (registry.RegistryError, maint_config.ConfigError, OSError, ValueError)
 
 
 def new_run_id(cell, target):
@@ -113,7 +115,7 @@ def main(argv):
         if not registry.RUN_ID_PATTERN.fullmatch(run_id):
             raise registry.RegistryError("run id %r does not match %s" % (run_id, registry.RUN_ID_PATTERN.pattern))
         config = derived_config(cell, args.target)
-    except (registry.RegistryError, maint_config.ConfigError, OSError, ValueError) as error:
+    except USAGE_ERRORS as error:
         sys.stderr.write("gate: %s\n" % error)
         return 2
 

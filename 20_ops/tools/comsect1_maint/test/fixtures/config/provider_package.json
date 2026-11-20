@@ -1,0 +1,89 @@
+{
+  "schema": "comsect1.maint_config.v1",
+  "product": {
+    "id": "probekit",
+    "symbol_prefix": "pbk",
+    "environment_prefix": "PBK",
+    "image_record_product": "probekit"
+  },
+  "language": "c",
+  "registry": {
+    "path": "20_ops/tools/registry/package_cells.json",
+    "target_names": [
+      "windows",
+      "arm"
+    ],
+    "provider_budget_required": "always",
+    "owned_library_links_binding": true,
+    "membrane_header_exclusions": [
+      "_layout.h",
+      "_fixture.h"
+    ],
+    "sdk_dependencies": {
+      "allowed": [
+        "relay_shell",
+        "relay_wire"
+      ],
+      "root_environment": "RELAY_SDK_HOME",
+      "required_for_path_prefix": "provider/",
+      "vocabulary_header": "relay_family.h",
+      "shell_membrane": "relay/shell/membrane/xpt_relay_shell.h"
+    }
+  },
+  "host_build": {
+    "compiler_bin_dir": "D:/toolchains/llvm-mingw/aarch64/bin",
+    "standard_pin": "10_pkg/components/sdk_standard_pin.json",
+    "image_target": "windows-aarch64",
+    "provider_family": {
+      "kind": "negotiate_offers",
+      "offers": [
+        [
+          "probe",
+          3,
+          1
+        ],
+        [
+          "trace",
+          4,
+          2
+        ]
+      ]
+    },
+    "sdk_link_libraries": [
+      {
+        "environment": "RELAY_SDK_HOME",
+        "member": "lib/windows-aarch64/librelay_shell.a"
+      },
+      {
+        "environment": "RELAY_SDK_HOME",
+        "member": "lib/windows-aarch64/librelay_wire.a"
+      },
+      {
+        "environment": "PBK_SUPPORT_LIBS",
+        "member": "static/pbk_checksum.a"
+      }
+    ],
+    "provider_export_aliases": [
+      "pbk_provider_describe",
+      "pbk_provider_attach",
+      "pbk_provider_release"
+    ]
+  },
+  "cross_build": {
+    "toolchain_bin_dir": "D:/toolchains/arm-none-eabi/bin",
+    "common_flags": [
+      "-ffreestanding",
+      "-nostdlib",
+      "-fno-common",
+      "-Wall",
+      "-Werror",
+      "-O2"
+    ]
+  },
+  "native_gate": {
+    "config": "20_ops/tools/gate/package_native_gate.json"
+  },
+  "hooks": {
+    "module": "20_ops/tools/package_hooks.py"
+  }
+}

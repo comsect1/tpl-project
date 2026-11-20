@@ -219,6 +219,24 @@ split: `rmp_` owns frames and representation, `efx_` advances decided I/O
 steps, and `smo_` owns transition policy. Only a facility actually shared by
 multiple features earns a Cell-wide `csr_`, `csf_`, or `csp_` owner.
 
+## Interface-fixed parameters
+
+A `(void)` cast of a parameter is admitted in exactly one case: the function
+implements an interface slot whose signature is fixed by a contract this Cell
+does not own, and the implementation neither reads nor writes that argument.
+The cast then declares that the argument is intentionally unused. An argument
+the implementation reads or writes in any way is validated first (its header
+size and reserved fields where it has them), and the function fails closed on
+a foreign, missing, or malformed value. Everywhere else the cast is a defect.
+
+- Admitted: the instance pointer of `close` in a stateless module, or an
+  optional diagnostics buffer the implementation never touches.
+- A defect: casting away an instance, context, or handle it dereferences, or
+  writing an output buffer whose `struct_size` and `reserved` it did not check.
+
+No function-like or hidden macro wraps the cast, and the unused-parameter
+warning is never disabled.
+
 ## Design-before-edit refactoring closure
 
 Before a semantic Cell refactor, derive the following work products outside

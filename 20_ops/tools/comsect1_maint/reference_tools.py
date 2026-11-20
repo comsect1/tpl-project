@@ -47,7 +47,8 @@ def _require(condition, message):
 def load_pin(path):
     """The validated pin record: {"schema", "native_c": {TOOLCHAIN_KEYS}}."""
     try:
-        record = json.loads(Path(path).read_text(encoding="utf-8"))
+        text = Path(path).read_text(encoding="utf-8")
+        record = json.loads(text)
     except (OSError, ValueError) as error:
         raise ReferenceToolsError("reference toolchain pin %s unreadable: %s" % (path, error)) from error
     _require(isinstance(record, dict) and set(record) == {"schema", "native_c"} and record["schema"] == PIN_SCHEMA,

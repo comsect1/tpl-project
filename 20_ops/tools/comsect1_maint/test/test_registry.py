@@ -132,27 +132,37 @@ class RegistryTest(unittest.TestCase):
 
     def test_sdk_dependencies(self):
         root = self.work.folder("sdk")
-        support.c_cell(root, "provider/cstat", "wsb")
-        support.c_cell(root, "engine", "wsb")
-        cells = {"cstat": support.c_entry("provider/cstat", sdk_dependencies=["wsb_shell"]),
+        support.c_cell(root, "provider/analyzer", "pbk")
+        support.c_cell(root, "engine", "pbk")
+        budget = {"cortex-m4": {"text": 2048, "data": 64, "bss": 256}}
+        cells = {"analyzer": support.c_entry("provider/analyzer", ("windows", "arm"),
+                                             sdk_dependencies=["relay_shell", "relay_wire"], budget=budget),
                  "engine": support.c_entry("engine")}
-        settings = support.product(root, "sunset", cells, cores={})
-        cell = registry.load_registry(settings)["cells"]["cstat"]
-        self.assertEqual(cell.sdk_dependencies, ["wsb_shell"])
+        settings = support.product(root, "provider_package", cells)
+        cell = registry.load_registry(settings)["cells"]["analyzer"]
+        self.assertEqual(cell.sdk_dependencies, ["relay_shell", "relay_wire"])
         sdk = self.work.folder("sdk_root")
-        with mock.patch.dict(os.environ, {"WSB_SDK_ROOT": str(sdk)}):
+        with mock.patch.dict(os.environ, {"RELAY_SDK_HOME": str(sdk)}):
             with self.assertRaisesRegex(registry.RegistryError, "family vocabulary"):
                 cell.standard_roots()
-            support.write(sdk / "include" / "wsb_provider.h", "/* family */\n")
-            support.write(sdk / "include" / "shell" / "membrane" / "xpt_wsb_shell.h", "/* shell */\n")
-            self.assertEqual(cell.standard_roots(), [str((sdk / "include").resolve()),
-                                                     str((sdk / "include" / "shell" / "membrane").resolve())])
-        with mock.patch.dict(os.environ, {"WSB_SDK_ROOT": ""}):
+            support.write(sdk / "include" / "relay_family.h", "/* family */\n")
+            with self.assertRaisesRegex(registry.RegistryError, "shell public membrane"):
+                cell.standard_roots()
+            membrane = sdk / "include" / "relay" / "shell" / "membrane"
+            support.write(membrane / "xpt_relay_shell.h", "/* shell */\n")
+            self.assertEqual(cell.standard_roots(), [str((sdk / "include").resolve()), str(membrane.resolve())])
+        with mock.patch.dict(os.environ, {"RELAY_SDK_HOME": ""}):
             with self.assertRaisesRegex(registry.RegistryError, "absolute SDK"):
                 cell.standard_roots()
-        bad = dict(cells, cstat=support.c_entry("provider/cstat"))
+        for analyzer in (support.c_entry("provider/analyzer", ("windows", "arm"), budget=budget),
+                         support.c_entry("provider/analyzer", ("windows", "arm"), budget=budget,
+                                         sdk_dependencies=["relay_shell"])):
+            with self.subTest(sdk_dependencies=analyzer.get("sdk_dependencies")), \
+                    self.assertRaisesRegex(registry.RegistryError, "SDK dependencies"):
+                registry.load_registry(support.product(root, "provider_package", dict(cells, analyzer=analyzer)))
+        engine = support.c_entry("engine", sdk_dependencies=["relay_shell", "relay_wire"])
         with self.assertRaisesRegex(registry.RegistryError, "SDK dependencies"):
-            registry.load_registry(support.product(root, "sunset", bad, cores={}))
+            registry.load_registry(support.product(root, "provider_package", dict(cells, engine=engine)))
         with self.assertRaisesRegex(registry.RegistryError, "may hold"):
             registry.load_registry(support.product(root, "wsb", cells, cores={}))
 

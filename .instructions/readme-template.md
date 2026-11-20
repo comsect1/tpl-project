@@ -61,12 +61,14 @@ screens).
    recursive submodule clone).
 7. `## 5. Verification & Documentation`
    State reproducible out-of-source verification commands (`comsect1-gate`,
-   `gate.py`, `build.py`, CMake/IAR/C-SPY, `wsb_fleet_verify.py`,
-   `text_format.py`) and relative Markdown links to existing repository
+   `gate.py`, `build.py`, CMake/IAR/C-SPY, the repository's own
+   `20_ops/tools/` verification drivers, `text_format.py`) and relative Markdown links to existing repository
    documents (`10_pkg/doc/`, `20_ops/06_verification/`, `README` indexes).
 8. `## 6. License`
-   State the exact SPDX identifier (e.g., `Apache-2.0`,
-   `LicenseRef-Hatbit-Proprietary`, `CC-BY-NC-ND-4.0`), copyright holder,
+   State the exact SPDX license expression the downstream owner declared
+   ([licensing policy](./licensing-policy.md), adoption requirement 2; for
+   example `<owner-declared-spdx-expression>`; retained template material
+   keeps the template's own terms), copyright holder,
    third-party or member-independence notice summary, and relative links to
    `LICENSE.md` / `LICENSE` and `NOTICE.md`.
 

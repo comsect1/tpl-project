@@ -52,6 +52,9 @@ SHIMS = ("build.py", "cell_registry.py", "cross_build.py", "gate.py", "native_ga
 RUST_SHIMS = ("cell_registry.py",)
 ROOT_FILES = ("text_format.py",)
 IGNORED_DIRECTORIES = ("__pycache__",)
+REPARSE_ATTRIBUTE = stat.FILE_ATTRIBUTE_REPARSE_POINT
+CREATE_NO_WINDOW = 0x08000000
+GIT_TIMEOUT_SECONDS = 120
 # The common instruction files: the *.md files directly in .instructions/ (repository-relative manifest
 # keys); the record of the template origin, read for its baseline commit and never written.
 INSTRUCTIONS = ".instructions"
@@ -70,11 +73,15 @@ class SyncError(Exception):
 
 
 def _is_link(path):
-    if not os.path.lexists(path):
+    """The link test of the design directive section 3.2 (L1-L3), kept here because sync.py runs alone."""
+    try:
+        entry = os.lstat(path)
+    except (FileNotFoundError, NotADirectoryError):
         return False
-    info = os.lstat(path)
-    return (stat.S_ISLNK(info.st_mode) or bool(getattr(info, "st_file_attributes", 0) & 0x400)
-            or (hasattr(os.path, "isjunction") and os.path.isjunction(path)))
+    if stat.S_ISLNK(entry.st_mode) or getattr(entry, "st_file_attributes", 0) & REPARSE_ATTRIBUTE:
+        return True
+    junction_test = getattr(os.path, "isjunction", None)
+    return junction_test is not None and bool(junction_test(path))
 
 
 def _sha256(path):
@@ -104,7 +111,8 @@ def _package_files(tools_root):
 
 
 def _repo_root(tools_root):
-    return os.path.dirname(os.path.dirname(os.path.abspath(tools_root)))
+    """The repository that holds `tools_root` (`<repository>/20_ops/tools`)."""
+    return os.path.abspath(os.path.join(tools_root, os.pardir, os.pardir))
 
 
 def _instruction_files(repo_root):
@@ -169,10 +177,11 @@ def read_manifest(tools_root):
 
 
 def _write_manifest_record(tools_root, files, instructions):
+    record = {"schema": SCHEMA, "files": files, "instructions": instructions}
+    text = json.dumps(record, indent=2, sort_keys=True) + "\n"
     path = os.path.join(tools_root, *MANIFEST_RELATIVE.split("/"))
-    with open(path, "w", encoding="utf-8", newline="\n") as handle:
-        handle.write(json.dumps({"schema": SCHEMA, "files": files, "instructions": instructions},
-                                indent=2, sort_keys=True) + "\n")
+    with open(path, "wb") as handle:
+        handle.write(text.encode("utf-8"))
     return path
 
 
@@ -248,9 +257,11 @@ def origin_valid(record):
 
 
 def _git_run(root, arguments):
+    command = ["git", "-C", root, *arguments]
+    options = {"stdin": subprocess.DEVNULL, "capture_output": True, "timeout": GIT_TIMEOUT_SECONDS,
+               "creationflags": CREATE_NO_WINDOW if os.name == "nt" else 0}
     try:
-        return subprocess.run(["git", "-C", root] + arguments, capture_output=True, stdin=subprocess.DEVNULL,
-                              timeout=120, creationflags=0x08000000 if os.name == "nt" else 0)
+        return subprocess.run(command, **options)
     except (OSError, subprocess.TimeoutExpired) as error:
         raise SyncError("git on %s failed: %s" % (root, error))
 
@@ -363,11 +374,11 @@ def copy_from(template_root, product_root):
     names = selected(sorted(files), language) + [MANIFEST_RELATIVE]
     for name in names:
         target = os.path.join(target_tools, *name.split("/"))
-        cursor = os.path.dirname(target)
-        while os.path.normcase(cursor) != os.path.normcase(target_tools):
-            if _is_link(cursor):
-                raise SyncError("link on the target path: %s" % cursor)
-            cursor = os.path.dirname(cursor)
+        segments = name.split("/")[:-1]
+        for depth in range(len(segments), 0, -1):
+            folder = os.path.join(target_tools, *segments[:depth])
+            if _is_link(folder):
+                raise SyncError("link on the target path: %s" % folder)
         if _is_link(target):
             raise SyncError("target is a link: %s" % target)
     target_instructions = os.path.join(product_root, INSTRUCTIONS)

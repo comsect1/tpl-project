@@ -2,13 +2,19 @@
 
 Date: 2026-11-02. Work revision r2: stage 1 (steps 1 to 9: template package,
 instructions, DCB adoption) done; record and deviations in section 14. Steps
-10 to 14 (HSB, WSB, Hatbit, Sunset, closing T2) are open. Work revision r3
+10 to 12 (HSB, WSB, closing T2) are open. Work revision r3
 (2026-11-03): build optimization (object cache, parallel compilation), section 15.
+
+Product shapes the design serves: a C Tier 2 bridge with host and Cortex-M
+cross builds (DCB), a Rust Tier 2 bridge (HSB), a C Tier 2 bridge with hosted
+bindings and evidence hooks (WSB), and the *Provider-package shape*: a Tier 3
+PACKAGE repository whose C Providers are built against a selected Tier 2 SDK
+archive (requirements in section 4.1).
 
 Authority: `fnd-platform-architecture` reference model section 8, finding T2
 ("`native_gate.py`, `native_path_guard.py`, `cross_build.py`,
-`cell_registry.py` and `build.py` are copied between DCB, HSB, WSB and
-Sunset"); recommendation already recorded there: move the shared maintainer
+`cell_registry.py` and `build.py` are copied between DCB, HSB and WSB");
+recommendation already recorded there: move the shared maintainer
 tools into the project template and keep product configuration local.
 
 Scope: maintainer-only tools under `20_ops/tools/`. The SDK-user tool
@@ -20,17 +26,24 @@ finding T1) is SDK content and stays out of this design; see section 9.
 Inventory of 2026-11-02 (`python -I -B` AST comparison per top-level
 function, class and module constant; line counts are physical lines).
 
-| File | DCB | HSB | WSB | Sunset | Finding |
-|---|---|---|---|---|---|
-| `native_gate.py` | 707 | absent | 883 | 883 | WSB and Sunset byte-identical. DCB is the 2026-10-24 origin; WSB/Sunset forked it on 2026-10-28 with toolchain-manifest admission, path guard, publications and input-owner selection (9 added units, `find_clang` rewritten). DCB alone kept `check_resource`/`clang_candidates` discovery and alone validates `outcome_summary` in `read_report`. 56 units identical, 10 differ, 1 DCB-only. |
-| `native_path_guard.py` | absent | absent | 30 | 30 | Identical. Pure common code, no product term. |
-| `cross_build.py` | 272 | absent | 272 | 272 | DCB and Sunset byte-identical. WSB differs in one line of `build` (adds `passive_include_roots()`). 20 units identical. |
-| `cell_registry.py` | 603 | 131 | 627 | 627 | C registry (DCB/WSB/Sunset): 26 units identical, 8 differ. Differences are product terms (`dcb_`/`wsb_` stems, `DCB_*`/`WSB_*` environment pattern, `TARGET_NAMES` with or without `arm`), policy switches (Provider budget always vs only when cross-built; `library_plan` linking; `xpt_*_types.h` exclusion) and two product extensions (WSB `fixture_units` + hard-coded `passive_include_roots` table; Sunset `sdk_dependencies` + `WSB_SDK_ROOT` roots). HSB is a Rust registry (`path`, `edition`, `depends_on`) sharing only the skeleton (name/path rules, `_require`, `_require_acyclic`, `get_cell`). |
-| `build.py` | 818 | 671 | 844 | 783 | C host build (DCB/WSB/Sunset): 40 units identical, 12 differ, 19 single-product. Differences: product prefix in 5 places; `CREATE_NO_WINDOW` present in WSB only; gcc response files in DCB only; `_provider_family` has three implementations (DCB: ctypes negotiate over family offers; WSB: `wsb_hosted.registration_family`; Sunset: `wsb_policy.hosted` from the selected SDK archive); WSB `fixture_units`, `_source_dependencies`, `native_build_evidence`; Sunset `sdk_input_receipt` capture before/after and `libwsb_shell.a` link. HSB `build.py` is a cargo driver (`FreshBuildSession`, 391 lines) and is not a copy. |
-| `gate.py` | 135 | 265 | 136 | 225 | DCB and WSB equal except the WSB passive-roots line. Sunset hardened `_is_link`, `quarantine` (inventory and inode check), `_checked_path`, `_check_tree` and derives Provider `publications` from `WSB_SDK_ROOT`. HSB is a different Rust Gate driver. |
-| `text-format.ps1` | 106 | 106 | 106 | 111 | Already template-owned; Comsect1 template, DCB, HSB and WSB identical. Hatbit template carries a compacted copy; Sunset carries an improvement (`--cached --others --exclude-standard`, so untracked files are checked). |
-| `package.py` | 1769 | 860 | 1905 | absent | Not a copy: DCB/WSB share 66 units but differ in 35 and each has 12-44 own units; HSB is separate. Out of T2 (section 10). |
-| `wsb_evidence.py`, `wsb_project.py` | 953, 540 | 786, 510 | owner | absent | WSB *consumer* tools copied between the two WSB adopters (36 + 21 identical units). Out of T2; candidate for WSB SDK content (section 10). |
+| File | DCB | HSB | WSB | Finding |
+|---|---|---|---|---|
+| `native_gate.py` | 707 | absent | 883 | DCB is the 2026-10-24 origin; WSB forked it on 2026-10-28 with toolchain-manifest admission, path guard, publications and input-owner selection (9 added units, `find_clang` rewritten). DCB alone kept `check_resource`/`clang_candidates` discovery and alone validates `outcome_summary` in `read_report`. 56 units identical, 10 differ, 1 DCB-only. |
+| `native_path_guard.py` | absent | absent | 30 | Pure common code, no product term. |
+| `cross_build.py` | 272 | absent | 272 | WSB differs from DCB in one line of `build` (adds `passive_include_roots()`). 20 units identical. |
+| `cell_registry.py` | 603 | 131 | 627 | C registry (DCB/WSB): 26 units identical, 8 differ. Differences are product terms (`dcb_`/`wsb_` stems, `DCB_*`/`WSB_*` environment pattern, `TARGET_NAMES` with or without `arm`), policy switches (Provider budget always vs only when cross-built; `library_plan` linking; `xpt_*_types.h` exclusion) and one product extension (WSB `fixture_units` + hard-coded `passive_include_roots` table). HSB is a Rust registry (`path`, `edition`, `depends_on`) sharing only the skeleton (name/path rules, `_require`, `_require_acyclic`, `get_cell`). |
+| `build.py` | 818 | 671 | 844 | C host build (DCB/WSB): 40 units identical, 12 differ, 19 single-product. Differences: product prefix in 5 places; `CREATE_NO_WINDOW` present in WSB only; gcc response files in DCB only; `_provider_family` has two implementations (DCB: ctypes negotiate over family offers; WSB: `wsb_hosted.registration_family`); WSB `fixture_units`, `_source_dependencies`, `native_build_evidence`. HSB `build.py` is a cargo driver (`FreshBuildSession`, 391 lines) and is not a copy. |
+| `gate.py` | 135 | 265 | 136 | DCB and WSB equal except the WSB passive-roots line. HSB is a different Rust Gate driver. |
+| `text-format.ps1` | 106 | 106 | 106 | Already template-owned; Comsect1 template, DCB, HSB and WSB identical. It checks tracked files only. |
+| `package.py` | 1769 | 860 | 1905 | Not a copy: DCB/WSB share 66 units but differ in 35 and each has 12-44 own units; HSB is separate. Out of T2 (section 10). |
+| `wsb_evidence.py`, `wsb_project.py` | 953, 540 | 786, 510 | owner | WSB *consumer* tools copied between the two WSB adopters (36 + 21 identical units). Out of T2; candidate for WSB SDK content (section 10). |
+
+Requirements the copies do not yet meet and the package adds (section 3.1):
+the Provider-package requirements of section 4.1; every product needs a
+quarantine that refuses links and reparse points on every component, checks
+the inventory and file identity of what it moves, and a text-format check
+that also covers untracked files (a new file is checked before its first
+commit).
 
 Duplicated helpers inside every file (each copy re-implements them):
 `_load_sibling`, `new_run_id`, `RUN_ID_PATTERN`, `_is_link`, `quarantine`,
@@ -42,8 +55,8 @@ product tools and tests load a tool by file path
 (`importlib.util.spec_from_file_location(..., "20_ops/tools/<tool>.py")`)
 and call its public functions; `build.py`, `cross_build.py`, `gate.py`,
 `package.py`, `wsb_evidence.py` load `cell_registry.py` the same way. The
-only private name reached from outside is `native_gate._path_guard` (WSB and
-Sunset report tests patch it).
+only private name reached from outside is `native_gate._path_guard` (WSB
+report tests patch it).
 
 ## 2. Direction
 
@@ -55,7 +68,8 @@ the single owner of the shared maintainer tools. A product keeps:
 - an optional `20_ops/tools/product_hooks.py` for logic that is not data
   (section 5),
 - its own product-only tools (`package.py`, `fuzz.py`, HSB `build.py` and
-  `gate.py`, Sunset `sdk_input_receipt.py`, ...), which import the package.
+  `gate.py`, ...), which import
+  the package.
 
 The package and five thin entry files travel as a common layer of template
 synchronization (section 6). Product-specific behaviour is selected by
@@ -69,11 +83,11 @@ change goes upstream to the template and comes back by synchronization.
   comsect1_maint/              common layer (template-owned, synced verbatim)
     __init__.py                package marker; exposes `origin()` (section 7)
     sync_manifest.json         sha256 of every common file (section 6)
-    path_guard.py              <- native_path_guard.py (30 lines, as is)
+    path_guard.py              original-path traversal (section 3.2)
     process.py                 extracted helpers: REPO_ROOT discovery, run_id,
                                run_process/kill_tree/CREATE_NO_WINDOW,
-                               is_link (Sunset variant), checked_path,
-                               check_tree, quarantine (Sunset variant),
+                               is_link (every component), checked_path,
+                               check_tree, quarantine (inventory, identity),
                                sha256_file/text, write_json/text, load_sibling
     config.py                  maint_config.json loader, schema check,
                                hook loader, template-origin reader
@@ -81,7 +95,7 @@ change goes upstream to the template and comes back by synchronization.
     native_gate.py             <- native_gate.py (merged, section 3.1)
     cross_build.py             <- cross_build.py
     host_build.py              <- build.py (C host build)
-    gate.py                    <- gate.py (C Gate driver, Sunset hardening)
+    gate.py                    <- gate.py (C Gate driver, hardened cleanup)
     test/                      template-owned unit tests and fixtures
       test_path_guard.py test_process.py test_config.py test_registry.py
       test_native_gate_config.py test_native_gate_report.py
@@ -126,17 +140,17 @@ package module instead (section 8); every other consumer is unchanged.
 
 ### 3.1 Merge decisions per module
 
-`native_gate`: base is the WSB/Sunset file (newer, hardened). Three DCB-only
+`native_gate`: base is the WSB file (newer, hardened). Three DCB-only
 behaviours are kept and selected by `native_gate_config.json`:
 
 - `clang_resource` has two shapes. `{"manifest", "manifest_sha256"}` is the
-  manifest admission (WSB/Sunset; digests recorded, never refused, section 16). `{"resource_dir", "required_major",
+  manifest admission (WSB; digests recorded, never refused, section 16). `{"resource_dir", "required_major",
   "clang_candidates"}` is discovery (DCB, `check_resource` kept). Exactly one
   shape is accepted; `load_config` reports which.
 - `read_report` is the DCB strict reader (validates `outcome_summary`,
-  `gate_exit in (0,1,3,4)`, blocked assessment keeps `BLOCK`). All four
-  products pin the same Gate set hashes (`gate` `01d875b5...`), so the strict
-  reader applies to every product. The WSB/Sunset `object_pairs_hook` and
+  `gate_exit in (0,1,3,4)`, blocked assessment keeps `BLOCK`). Every
+  product pins the same Gate set hashes (`gate` `01d875b5...`), so the strict
+  reader applies to every product. The WSB `object_pairs_hook` and
   `parse_constant` guards are kept as well.
 - `publications` is optional in the configuration (absent means `[]`), so
   DCB's file needs no change.
@@ -144,22 +158,95 @@ behaviours are kept and selected by `native_gate_config.json`:
 `registry`: `maint_config.json` `registry` selects language and the policy
 switches in section 1. WSB's hard-coded `passive_include_roots` table becomes a
 per-Cell optional key `passive_include_roots` in WSB's `cells.json` (data
-migration, section 11). Sunset's `sdk_dependencies` becomes the generic
-`registry.sdk_dependencies` block.
+migration, section 11). The SDK-archive dependencies of a Provider package
+(section 4.1) are the generic `registry.sdk_dependencies` block.
 
 `host_build`: gcc response files (DCB) and `CREATE_NO_WINDOW` (WSB) become
 common behaviour (both are improvements without product meaning).
 `_provider_family`, input receipts, build evidence and SDK link libraries go
 through hooks or configuration (sections 4 and 5).
 
-`gate`: Sunset's hardened `_is_link`, `_checked_path`, `_check_tree` and
-`quarantine` move to `process.py` and become the common behaviour for every
-tool that quarantines a run (also `native_gate`, `cross_build`, `host_build`).
-Sunset's Provider `publications` derivation becomes the `gate_publications`
-hook.
+`gate`: `process.py` owns a hardened `is_link` (every path component),
+`checked_path`, `check_tree` and `quarantine` (inventory and inode check of
+what it moves); they are the common behaviour for every tool that
+quarantines a run (also `native_gate`, `cross_build`, `host_build`), because
+a cleanup that follows a link or a replaced folder deletes outside the run.
+A product whose Provider `publications` depend on its selected SDK derives
+them in the `gate_publications` hook.
 
 `cross_build`: the WSB line is covered once `passive_include_roots` is
 registry data.
+
+### 3.2 Path guards and the run quarantine: rules
+
+The guards are written to these rules; each rule has a test in
+`test_process.py`, `test_path_guard.py` or `test_gate.py`. A refusal raises
+before anything is created, moved or deleted (fail closed).
+
+Link test (`process.is_link`; `sync.py` and `text_format.py` apply the same
+test inside their own file because they run without the package):
+
+- L1 The entry itself is examined, never what it points to.
+- L2 It counts as a link when it is a symbolic link, when it carries the
+  Windows reparse-point attribute (any kind of reparse point), or when the
+  platform reports it as a junction.
+- L3 A path that does not exist is not a link.
+
+Containment (`process.checked_path(path, root)`):
+
+- C1 The answer is the absolute, lexically normalised path; `..` is applied
+  before any test and no link is followed.
+- C2 The path must be the root or lie below it, decided segment by segment
+  (case-folded where the platform folds case): a sibling, a name that merely
+  starts like the root, the root's parent and another drive are outside the
+  repository.
+- C3 No existing component from the path up to the filesystem anchor, the
+  root and its ancestors included, may be a link (L2). Absent components are
+  allowed, so a path can be checked before it is created.
+
+Original-path traversal (`path_guard.checked_path(value)`, for inputs that
+must exist):
+
+- P1 A relative value is anchored at the current directory; a value with a
+  drive but no root, or a root but no drive, is ambiguous and refused.
+- P2 The original components are walked from the anchor in the order
+  written, before any canonicalisation: the anchor and every component
+  reached must exist and must not be a link (L2).
+- P3 `..` returns to the parent of the component reached so far; a step to
+  any further component starts only from a directory, so a file cannot be
+  cancelled by `..`.
+- P4 The answer is the strictly resolved path of the walk's end.
+
+Inventory (`process.check_tree(path)`):
+
+- I1 Every entry below the folder is listed once as (relative path,
+  `directory` or `file`, sha256 of a file or none), sorted.
+- I2 A linked entry anywhere below is refused and never entered; an entry
+  that is neither a directory nor a regular file is refused; a walk error is
+  raised.
+- I3 A file's digest counts only when the file opened is the entry listed,
+  its identity, size and modification time did not change while it was read,
+  and the entry still names that file, not a link, afterwards.
+
+Exact-run quarantine (`process.quarantine(run, expected, child, root, ...)`):
+
+- Q1 The run passes containment (C1-C3) first, then it must be exactly
+  `expected`: another run, a parent folder, a folder inside the run or the
+  same name under another tool are refused.
+- Q2 `<root>/99_trash` and `<root>/99_trash/<child>` pass containment before
+  anything changes; the child name is one plain path segment directly below
+  `99_trash`; the run must be an existing directory and the child must not
+  exist (an occupant is never touched).
+- Q3 The inventory (I1-I3) of the run is taken before the move; the trash
+  folder is created only after Q1-Q2 and is checked again once it exists.
+- Q4 One preview line (source, entry count, quarantine child) is announced,
+  then the run is moved by one rename, never copied.
+- Q5 After the move the run is gone, the child is a directory that passes
+  containment, its directory identity is the run's and its inventory equals
+  the one taken before; only then is the child deleted.
+- Q6 Up to `prune_levels` parents of the run are removed while each is
+  empty, passes containment and is not the root itself; the first that fails
+  ends the pruning.
 
 ## 4. Product configuration contract
 
@@ -212,27 +299,47 @@ Field rules:
 | Key | Type | Meaning |
 |---|---|---|
 | `schema` | const | `comsect1.maint_config.v1` |
-| `product.id` | `[a-z][a-z0-9]*` | product word (`dcb`, `hsb`, `wsb`, `sunset`) |
+| `product.id` | `[a-z][a-z0-9]*` | product word (`dcb`, `hsb`, `wsb`) |
 | `product.symbol_prefix` | same pattern | stem prefix: `<prefix>_<cell>`, `<prefix>_provider_<name>_registration`, `<prefix>_<cell>_abi_probe`, fixture `<prefix>_<cell>_<fixture>.dll` |
 | `product.environment_prefix` | `[A-Z][A-Z0-9]*` | `external_headers.environment` pattern and `<PREFIX>_<CELL>_LIBRARY` test variables |
 | `product.image_record_product` | string | `product` member of `comsect1.image_build_record` |
 | `language` | `c` or `rust` | registry schema: `c` requires `standard, definitions, include_roots, freestanding, targets`; `rust` requires `edition` |
 | `registry.target_names` | list | admitted `targets` keys (`windows`, `arm`) |
-| `registry.provider_budget_required` | `always` or `cross_build_only` | DCB `always`; WSB/Sunset `cross_build_only` |
+| `registry.provider_budget_required` | `always` or `cross_build_only` | DCB `always`; WSB `cross_build_only` |
 | `registry.owned_library_links_binding` | bool | WSB `true` (an owned library also links its hosted binding) |
 | `registry.membrane_header_exclusions` | list of suffixes | WSB `["_types.h", "_target.h", "_required.h"]` |
-| `registry.sdk_dependencies` | null or `{"allowed": [..], "root_environment": "WSB_SDK_ROOT", "required_for_path_prefix": "provider/", "vocabulary_header": "wsb_provider.h", "shell_membrane": "shell/membrane/xpt_wsb_shell.h"}` | Sunset |
+| `registry.sdk_dependencies` | null or `{"allowed": [symbol, ...], "root_environment": variable, "required_for_path_prefix": "<word>/", "vocabulary_header": "<name>.h", "shell_membrane": path below the SDK `include/`}` | the SDK a Provider package builds against (section 4.1); null for a bridge |
 | `host_build.compiler_bin_dir` | absolute path | gcc location, child `PATH` only |
-| `host_build.provider_family` | `{"kind": "negotiate_offers", "offers": [[family, number, major], ...]}` or `{"kind": "hook"}` | DCB uses offers; WSB and Sunset use the `provider_family` hook |
-| `host_build.sdk_link_libraries` | list of `{"environment": "WSB_SDK_ROOT", "member": "lib/windows-x86_64/libwsb_shell.a"}` | Sunset |
-| `host_build.provider_export_aliases` | list of symbols | Sunset `["wsb_provider_negotiate", "wsb_provider_open"]`, emitted into the `.def` as aliases of `<stem>_negotiate` / `<stem>_open` |
-| `cross_build` | object or null | null in WSB/Sunset/HSB (`cores` empty); object in DCB |
+| `host_build.provider_family` | `{"kind": "negotiate_offers", "offers": [[family, number, major], ...]}` or `{"kind": "hook"}` | DCB uses offers; WSB uses the `provider_family` hook |
+| `host_build.sdk_link_libraries` | list of `{"environment": variable, "member": path below that directory}` | precompiled SDK libraries a Cell with SDK dependencies links (section 4.1); empty for a bridge |
+| `host_build.provider_export_aliases` | list of symbols `<prefix>_provider_<operation>` | emitted into a Provider's `.def` as aliases of `<stem>_<operation>` (section 4.1); empty for a bridge |
+| `cross_build` | object or null | null in WSB and HSB (`cores` empty); object in DCB |
 | `native_gate.config` | path | existing per-product file; its own schema is unchanged except the two `clang_resource` shapes |
 | `hooks` | null or `{"module": "20_ops/tools/product_hooks.py"}` | section 5 |
 
-The four product values that this schema must express are known (section 1);
-the template tests carry one fixture per product shape so that a schema
-change that would break a product is caught in the template.
+The schema must express four product shapes: the three bridges of section 1
+and the Provider package of section 4.1. The template tests carry one fixture
+per shape so that a schema change that would break one is caught in the
+template.
+
+### 4.1 Provider-package requirements
+
+A Tier 3 PACKAGE repository holds Providers and sealed assets only: it has no
+runtime, CLI or SDK of its own, and its Providers are loaded at run time by a
+Tier 2 runtime it does not contain. The shared tools serve such a repository
+through configuration and hooks alone; fixture
+`test/fixtures/config/provider_package.json` exercises every key below.
+
+| Requirement | Configuration or hook | Technical reason |
+|---|---|---|
+| A Provider compiles against the vocabulary and shell membrane of one Tier 2 SDK, selected at build time by an absolute SDK root variable; the tools refuse a selected directory that lacks the declared vocabulary header or shell membrane | `registry.sdk_dependencies` (`root_environment`, `vocabulary_header`, `shell_membrane`) | the SDK is a distributed archive outside the repository, not a submodule; copying its headers into the package would fork the Tier 2 vocabulary, and an unchecked directory would compile against whatever headers happen to be there |
+| Every Cell below `required_for_path_prefix` declares exactly the `allowed` SDK dependencies; every other Cell declares none | `registry.sdk_dependencies` (`allowed`, `required_for_path_prefix`) | the Provider category is the only place an SDK edge may enter; a missing or partial declaration hides a dependency, an extra one lets a library Cell reach the SDK |
+| A Provider image links the SDK's precompiled libraries, each resolved from its own environment variable at link time; a sanitizer variant of such an image is refused | `host_build.sdk_link_libraries` | the shell libraries carry the registration and negotiation glue the Tier 2 runtime expects and are not rebuilt by the package; precompiled libraries are not instrumented, so a sanitizer result would be partial |
+| Each Provider image exports the runtime's fixed entry names as aliases of its own stem-qualified functions | `host_build.provider_export_aliases` (`<prefix>_provider_<operation>` emitted as `<stem>_<operation>` in the `.def`) | stem-qualified symbols let several Providers link into one test library without collision; the aliases give every image the names the runtime's directory scan resolves |
+| The Provider family in the image record comes from the SDK's family vocabulary | `host_build.provider_family` (`negotiate_offers` or the `provider_family` hook) | the family numbers belong to the Tier 2 SDK; the package states them as offers or reads them from the selected SDK, never as a second definition |
+| The identity of the selected SDK inputs is captured before a Provider library is compiled and again after it is linked, and recorded in the image record | hooks `build_inputs_begin` and `build_inputs_end`, required when `registry.sdk_dependencies` is set (section 5) | the SDK lies outside the repository, so the image record is the only place that names the inputs a Provider was built from |
+| The Gate lane receives the shell's published inputs | hook `gate_publications` (section 5) | those inputs are files of the selected SDK, not of the package, so they can only be derived from the SDK root at run time |
+| Cross-built Providers declare a size budget per core | `registry.target_names` with `arm`, `registry.provider_budget_required`, `cross_build` | a package whose Providers also run on a Cortex-M runtime is held to the same budget rule as a bridge |
 
 ## 5. Product-specific logic: hooks, not forks
 
@@ -240,13 +347,13 @@ change that would break a product is caught in the template.
 optional; the package calls a hook only when its config requires it and fails
 closed when a required hook is missing. Hook names are fixed by the package:
 
-| Hook | Signature | Used by | Today's product code |
+| Hook | Signature | Used by | Purpose |
 |---|---|---|---|
-| `provider_family` | `(registration, name) -> str` | `host_build` image records when `host_build.provider_family.kind == "hook"` | WSB `wsb_hosted.registration_family`; Sunset `sunset_package.sdk_archive` + `wsb_policy.hosted` |
-| `build_inputs_begin` | `(cell, run_dir) -> token` | `host_build` before compiling a Provider library | Sunset `sdk_input_receipt.validate_sdk_corpus` + `capture` |
-| `build_inputs_end` | `(token, cell, library_path, image_record) -> None` | after linking; refuses a changed input, writes the receipt | Sunset `capture` again + `write_receipt` |
+| `provider_family` | `(registration, name) -> str` | `host_build` image records when `host_build.provider_family.kind == "hook"` | WSB `wsb_hosted.registration_family`; a Provider package reads the family from its selected SDK (section 4.1) |
+| `build_inputs_begin` | `(cell, run_dir) -> token` | `host_build` before compiling a Provider library | validate the selected SDK inputs and capture their identity |
+| `build_inputs_end` | `(token, cell, library_path, image_record) -> None` | after linking; refuses a changed input, writes the receipt | capture again, so an input that changed during the build is refused, and record the receipt |
 | `build_evidence` | `(cell, run_dir, record) -> record` | `host_build` record enrichment | WSB `native_build_evidence`, `_source_dependencies`, `_observed_run` |
-| `gate_publications` | `(cell, config) -> list` | `gate.derived_config` | Sunset `publications` from `WSB_SDK_ROOT` |
+| `gate_publications` | `(cell, config) -> list` | `gate.derived_config` | derive Provider `publications` from the SDK below the configured SDK root (section 4.1) |
 
 A hook receives package objects (`registry.Cell`, paths) and may import the
 product's own modules. It never receives the package's private state. Anything
@@ -256,8 +363,8 @@ that two products need becomes data or package code upstream, not two hooks.
 
 Today's practice (read from `.instructions/instruction-layers.md`,
 `fork-adoption.md`, the products' `template-origin.json` /
-`local/template-baseline.md` and the sync commits `834cee2` HSB, `c7e29bb`
-WSB, `2e10034` Sunset): synchronization is a manual three-way merge of the
+`local/template-baseline.md` and the sync commits `834cee2` HSB and `c7e29bb`
+WSB): synchronization is a manual three-way merge of the
 common files, recorded by updating `template-origin.json`'s `baseline_commit`
 and a commit "synchronize the common instructions with <template> <commit>";
 `kind/` and `local/` are never touched; no sync tool exists.
@@ -305,16 +412,15 @@ Template instruction changes that accompany the package (common files):
 - `development-feedback-and-release-evidence.md`: the fast-feedback operation
   for the tools is `python -I -B -m unittest discover -s 20_ops/tools/comsect1_maint/test`.
 
-### 6.1 Comsect1 and Hatbit templates
+### 6.1 This template and derived templates
 
-`comsect1-project-template` owns `comsect1_maint`. The Hatbit template
-already declares Comsect1 as its upstream (`template-origin.json`
-`baseline_commit 99f9335`), so Hatbit receives the package through its own
-template synchronization and never edits it; a Hatbit need (firmware layering,
-CMake presets per `development-workflow-integration.md`) is expressed by a
-product's configuration or hooks, or proposed upstream. `text-format.ps1`:
-adopt Sunset's untracked-file scan in the Comsect1 template first, then let
-Hatbit sync it, so the three copies converge on one text again.
+`comsect1-project-template` owns `comsect1_maint`. A derived template
+(`.instructions/instruction-layers.md`, "Derived template") receives the
+package through its own template synchronization and never edits it; a need
+of a derived template is expressed by a product's configuration or hooks, or
+proposed upstream. A common-layer improvement (for example the untracked-file
+scan of `text-format.ps1`, section 1) lands in this template first and reaches
+every derived template by synchronization, so all copies keep one text.
 
 ## 7. Versioning by template revision
 
@@ -345,13 +451,13 @@ from the template or any product):
 - `path_guard`, `process`: link/junction refusal, `checked_path` on
   drive-relative and `..` input, `quarantine` inventory and inode checks,
   `run_process` timeout kill (fixture scripts under `test/fixtures/`).
-- `config`: every example config (`fixtures/config/{dcb,hsb,wsb,sunset}.json`)
+- `config`: every example config (`fixtures/config/{dcb,hsb,wsb,provider_package}.json`)
   loads; one negative case per rule (unknown key, absolute path, wrong
   language keys, missing hook when required).
 - `registry`: C and Rust fixture registries; each policy switch exercised in
   both states; `passive_include_roots`, `sdk_dependencies`, `fixture_units`.
 - `native_gate`: `load_config` accepts each `clang_resource` shape and refuses
-  a mixed one; `read_report` (moved from WSB/Sunset `test_native_gate_report.py`,
+  a mixed one; `read_report` (moved from WSB `test_native_gate_report.py`,
   extended with DCB's `outcome_summary` cases); toolchain admission (moved
   from WSB `test_native_gate_toolchain.py`); input owners (moved from WSB
   `test_native_input_owners.py`).
@@ -363,17 +469,15 @@ Product tests, unchanged in behaviour:
 
 - Each product's existing commands keep running exactly as listed in its
   `local/c-build-and-test.md` (DCB: `10_pkg/test/tool/gate`, `.../registry`,
-  `.../build`; WSB: `10_pkg/test/tool/{gate,registry,build,package}`; Sunset:
-  `10_pkg/test/tool/gate`; HSB: `10_pkg/test/python/...`). They load the
+  `.../build`; WSB: `10_pkg/test/tool/{gate,registry,build,package}`; HSB:
+  `10_pkg/test/python/...`). They load the
   shims by path and call public functions; no change.
 - The only required edit: tests that patch a module global through the shim
   (`patch.object(driver, 'sha256_file')`, `driver._path_guard`) must patch
-  `comsect1_maint.native_gate` instead. Known files: WSB
-  `10_pkg/test/tool/gate/test_native_gate_report.py`, Sunset
-  `10_pkg/test/tool/gate/test_native_gate_report.py` and
-  `10_pkg/test/tool/native_gate/test_native_gate_report.py` (duplicate; delete
-  one). After the template owns these cases (above), the product copies may be
-  removed in the same product commit.
+  `comsect1_maint.native_gate` instead. Known file: WSB
+  `10_pkg/test/tool/gate/test_native_gate_report.py`. After the template owns
+  these cases (above), the product copies may be removed in the same product
+  commit.
 - Acceptance per product: the set of passed and skipped test ids before and
   after migration is identical (record both lists in
   `20_ops/06_verification/maintainer_tools_migration.md` of the product).
@@ -419,16 +523,15 @@ path under `20_ops/`. The Foundation tool is recorded per product through
 | DCB | `native_gate.py` 707, `cross_build.py` 272, `cell_registry.py` 603, `build.py` 818, `gate.py` 135 = 2,535 (replaced by 5 shims, ~70) | `maint_config.json` (~45 lines; `provider_family` as `negotiate_offers`, no hook), `template-origin.json` | path guard now refuses linked or reparse paths in Cell and include roots; hardened quarantine; `publications` and toolchain-manifest mode available but not selected; `maintainer_tools` member in records |
 | HSB | `cell_registry.py` 131 (Rust mode of `registry`, shim ~14); ~60 duplicated helper lines in `build.py`/`gate.py` (`is_reparse`, `quarantine_run`, `_load_sibling`, `new_run_id`) replaced by `process` imports | `maint_config.json` (`language: rust`, no `host_build`/`cross_build`/`native_gate`), `template-origin.json` | none in cargo or Gate behaviour; hardened quarantine |
 | WSB | `native_gate.py` 883, `native_path_guard.py` 30, `cross_build.py` 272, `cell_registry.py` 627, `build.py` 844, `gate.py` 136 = 2,792 | `maint_config.json` (~50; `provider_family` hook, `build_evidence` hook), `product_hooks.py` (~25, delegating to `wsb_hosted` and `native_build_evidence.py`), `cells.json` gains `passive_include_roots` on `shell`, `process`, `report`, `binder`, `host`, `windows`, `abi` | strict `read_report` (`outcome_summary` required; same Gate set, so no new failures expected); gcc response files; hardened quarantine; `fixture_units` kept |
-| Sunset | `native_gate.py` 883, `native_path_guard.py` 30, `cross_build.py` 272, `cell_registry.py` 627, `build.py` 783, `gate.py` 225 = 2,820 | `maint_config.json` (~55; `sdk_dependencies`, `sdk_link_libraries`, `provider_export_aliases`, `provider_family` hook), `product_hooks.py` (~45: `provider_family` via `sunset_package.sdk_archive`, `build_inputs_begin/end` via `sdk_input_receipt.py`, `gate_publications`) | strict `read_report`; gcc response files; its hardened quarantine becomes common (no change for Sunset) |
 
-Total copied lines retired: about 8,300 across the four products; package
+Total copied lines retired: about 5,500 across DCB, HSB and WSB; package
 size about 3,300 plus tests.
 
 ## 12. Risks
 
 1. DCB is being committed to by another session (2026-11-02). Land the
    template first; migrate DCB only on a quiet working tree, in one commit.
-2. The strict `read_report` is applied to WSB and Sunset. Mitigation: all
+2. The strict `read_report` is applied to WSB. Mitigation: all
    products pin the identical Gate set hashes; the template test carries both
    report shapes; if a product's Gate set ever lacks `outcome_summary`, the
    fix is a Gate set update, not a reader relaxation.
@@ -454,9 +557,10 @@ size about 3,300 plus tests.
    the common layer in a product; until it exists, drift can only be found by
    diff. Implement `sync.py` in the template before the first product
    migration.
-9. Hatbit convergence: if Hatbit is not synced promptly, Sunset would carry
-   the package ahead of its own template. Order Hatbit's sync before Sunset's
-   migration (section 13).
+9. Derived-template convergence: a repository that synchronizes from a
+   derived template receives the package only after that template has
+   synchronized from this one; otherwise it would carry the package ahead of
+   its own template. Synchronize the derived template first.
 
 ## 13. Implementation steps
 
@@ -465,8 +569,9 @@ per the shared-checkout rule; one PR):
 
 1. Create `20_ops/tools/comsect1_maint/` with `path_guard.py` (copy of WSB
    `native_path_guard.py`) and `process.py` (extract the helpers named in
-   section 1; use the Sunset `_is_link`, `_checked_path`, `_check_tree`,
-   `quarantine`; DCB `run_process`/`kill_tree` from `native_gate.py`).
+   section 1; `is_link`, `checked_path`, `check_tree` and `quarantine` in
+   the hardened form of section 3.1; DCB `run_process`/`kill_tree` from
+   `native_gate.py`).
 2. Write `config.py`: load `maint_config.json`, enforce the section 4 schema,
    load `product_hooks.py` by file path, read `template-origin.json`,
    verify `sync_manifest.json`, expose `origin()`.
@@ -476,17 +581,18 @@ per the shared-checkout rule; one PR):
    Rust mode from HSB `cell_registry.py`.
 4. Port `native_gate.py` from WSB (3.1): both `clang_resource` shapes, DCB
    strict `read_report`, optional `publications`, `process` helpers.
-5. Port `cross_build.py` (DCB/Sunset text), `host_build.py` (WSB text plus
+5. Port `cross_build.py` (DCB text), `host_build.py` (WSB text plus
    DCB response files, hooks of section 5, `provider_export_aliases`,
-   `sdk_link_libraries`), `gate.py` (Sunset text, `gate_publications` hook).
+   `sdk_link_libraries`), `gate.py` (WSB text with the hardened cleanup of
+   section 3.1 and the `gate_publications` hook).
 6. Write the five entry shims and `sync.py` (`--write-manifest`, `--check`,
    `--from`); generate `sync_manifest.json`.
-7. Move the WSB/Sunset/DCB tool tests into `comsect1_maint/test/` as listed
+7. Move the WSB/DCB tool tests into `comsect1_maint/test/` as listed
    in section 8, add the config fixtures for the four product shapes and
    `test_shims.py`; run `python -I -B -m unittest discover -s 20_ops/tools/comsect1_maint/test`
    on a clean checkout (no product present): all pass.
-8. Update the four common instructions named in section 6 and adopt Sunset's
-   `text-format.ps1` improvement. Run `text-format.ps1`. Commit, PR, merge;
+8. Update the four common instructions named in section 6 and extend
+   `text-format.ps1` to untracked files (section 1). Run `text-format.ps1`. Commit, PR, merge;
    note the merge commit as the new baseline.
 
 Products, in this order; each is one commit "chore(tools): adopt the template
@@ -513,20 +619,13 @@ maintainer tools at <baseline>", preceded by the before-run of section 8:
     product copies; repoint `test_native_gate_report.py` patches or delete the
     cases now owned by the template; run; equivalence diff of per-Cell include
     lists; record.
-12. Hatbit template: synchronize from Comsect1 (common instructions,
-    `comsect1_maint`, shims, `text-format.ps1`); update its
-    `template-origin.json`.
-13. Sunset: sync from Hatbit; `maint_config.json` (`sdk_dependencies`,
-    `sdk_link_libraries`, `provider_export_aliases`, `provider_family: hook`);
-    `product_hooks.py` (section 11); delete the six product copies and the
-    duplicate report test; run; record; update `template-origin.json`.
-14. Close T2 in `fnd-platform-architecture` section 8 with the baseline commit and the
-    four product commits; open the two section 10 findings (package.py
+12. Close T2 in `fnd-platform-architecture` section 8 with the baseline commit and the
+    three product commits; open the two section 10 findings (package.py
     release helpers; WSB consumer tools as SDK content).
 
 ## 14. Stage 1 record (r2, 2026-11-02)
 
-Steps 1 to 9 are done; steps 10 to 14 are open. Decided by recommendation
+Steps 1 to 9 are done; steps 10 to 12 are open. Decided by recommendation
 (owner directive); the owner authorized commits on `main` of both
 repositories, so the template work landed on `main` without a worktree or PR.
 
@@ -536,7 +635,7 @@ Template `comsect1-project-template` (`main`):
 
 | Commit | Content |
 |---|---|
-| `604ace4` | `text-format.ps1`: Sunset's untracked-file scan and BOM refusal |
+| `604ace4` | `text-format.ps1`: untracked-file scan and BOM refusal |
 | `188ea6b` | `20_ops/tools/comsect1_maint/` (`path_guard` 30, `process` 245, `config` 306, `sync` 259, `registry` 772, `native_gate` 933, `cross_build` 266, `host_build` 892, `gate` 126, `__init__` 17 lines), `sync_manifest.json`, five entry shims (26 to 28 lines each), the tests (16 files, 83 tests) and fixtures; `.gitignore` keeps `__init__.py` |
 | `9761699` | the four common instructions of section 6 |
 | `7c2cfc1` | this directive (r1) |
@@ -584,14 +683,15 @@ shim lines and `maint_config.json`); the record is
 3. Section 4 example offers were wrong: DCB's `_FAMILY_OFFERS` are
    `communication 1` and `port 2` (`[["communication", 1, 1], ["port", 2, 1]]`).
 4. Native input owners: the installed Gate set's `comsect1-native-input`
-   (`4ec0f0dc...`, pinned by all four products) refuses `--source-cell`. The
+   (`4ec0f0dc...`, pinned by every product) refuses `--source-cell`. The
    owner protocol (`--source-cell`, `--publication`) is used only when the lane
    configuration has a `publications` member (even `[]`); without it, external
    inputs go by id only. So `publications` absent is not the same as `[]`
-   (section 3.1 said it was). WSB and Sunset carry the member: with this Gate
-   set, any of their Cells whose closure reaches another Cell's files fails
-   with NATIVE_INPUT_FAILED until the Gate set is updated or the member is
-   dropped; check before their migration.
+   (section 3.1 said it was). WSB and a Provider package that uses the
+   `gate_publications` hook carry the member: with this Gate set, any of their
+   Cells whose closure reaches
+   another Cell's files fails with NATIVE_INPUT_FAILED until the Gate set is
+   updated or the member is dropped; check before their migration.
 5. Hooks: `run_command(kind, command, env, cwd, what, context)` added; when a
    product defines it, host_build runs every compile and link through it
    (WSB's per-command `native_build_evidence.observe`, which `build_evidence`
@@ -623,9 +723,9 @@ shim lines and `maint_config.json`); the record is
     `maint_config.json` and the package manifest, since the shims alone no
     longer identify the tools. Section 9's `20_ops/` refusal already holds in
     DCB (`package.py` admits only `10_pkg/` sources).
-13. gate.py prints the cleanup preview line (Sunset behaviour, now common).
+13. gate.py prints the cleanup preview line before it quarantines a run.
 
-### 14.4 For the HSB, WSB and Sunset migrations
+### 14.4 For the HSB and WSB migrations
 
 - Capture the before id sets first; run `sync.py --from` from the template
   checkout with `--to`; write `maint_config.json` from
@@ -636,10 +736,6 @@ shim lines and `maint_config.json`); the record is
   and `build_evidence`; decide item 4 before the first Gate run; its
   `test_native_gate_report.py`, `_toolchain.py` and `_input_owners.py` are now
   template tests (delete them or repoint patches to `comsect1_maint.native_gate`).
-- Sunset: hooks `provider_family`, `build_inputs_begin`/`end`,
-  `gate_publications`; its cleanup tests patch `gate._is_link`, which is now
-  `comsect1_maint.process.is_link`; its two `test_native_gate_report.py`
-  copies go.
 - HSB: `.gitignore` (item 2); Rust registry via `RustCell`; replace its
   duplicated helpers with `comsect1_maint.process`.
 - Every product: tests that patch a module global through a shim must patch
@@ -706,7 +802,10 @@ was below 0.1 s.
   (`FIXTURE_LINK_FLAGS`): DCB built six different `dcb_host_fixture.dll`
   digests from one source set before; now one. A non-deterministic output
   would also defeat byte-identity checks of the cache.
-- Release candidates: DCB, WSB and Sunset `package.py` pass
+- Archives are written with `ar rcsD` (members dated 1970-01-01): `ar rcs`
+  stamps member times, so one revision would give a different archive on
+  every run although its objects are identical.
+- Release candidates: DCB and WSB `package.py` pass
   `--no-object-cache` / `object_cache_mode="run"` (the common rule: a release
   candidate never reuses a development cache).
 
@@ -715,8 +814,7 @@ was below 0.1 s.
 Same machine (20 logical processors, loaded by other sessions throughout),
 2026-11-03, sequential `build.py --cell <c>` for every Cell with a windows
 target (DCB 14, WSB 9; `freertos` is arm only), then `cross_build.py --archive`
-for every arm Cell; Sunlit: `providers/build.py --cell` and
-`providers/cross_build.py --cell` for its 8 Provider Cells. Wall seconds.
+for every arm Cell. Wall seconds.
 "cold" starts from an empty cache (it fills during the sequence); "warm" is the
 same sequence again; "no cache" is `--no-object-cache` (pool and in-run reuse
 only).
@@ -727,8 +825,6 @@ only).
 | DCB cross, 13 Cells x 2 cores | 369.1 | 28.6 | 29.2 | 14.1 |
 | DCB `build.py --all` (one run) | - | 43.6 | - | 19.9 |
 | WSB host, 9 Cells | 277.0 | - | 63.6 | 78.8 |
-| Sunlit host, 8 Cells | 104.7 | - | 37.4 | 27.6 |
-| Sunlit cross, 8 Cells x 2 cores | 141.6 | - | 42.5 | 24.6 |
 
 Per-Cell DCB host (before / cold / warm): horizon 4.5/9.4/2.7, engine
 13.9/11.1/2.7, serial 62.1/27.3/7.6, tcp 69.4/9.4/6.8, udp 65.7/9.3/7.7, driver
@@ -758,11 +854,6 @@ Digest of every output file except `tmp/` (run records compared with `run_id`,
   its bytes.
 - WSB: cold = warm; before vs after identical except the fixture libraries
   (same cause).
-- Sunlit: cold = warm; host libraries and image records identical to before;
-  the Arm archives differ from before only because `providers/cross_build.py`
-  archived with `ar rcs`, which stamps member times (`Nov 03 11:08 2026`); it
-  now uses `rcsD` (members dated 1970-01-01), so each revision gives one
-  archive. Objects are identical.
 
 ### 15.5 Flags (measured, item 5 of the request)
 
@@ -776,8 +867,6 @@ Each variant built in-run only (`object_cache_mode="run"`), same machine.
 | DCB Cortex-M `-O2` instead of `-Os` | 23.3 | text 131,820 (+17.4 %); `serial` m0plus 2,088 > 2,048, `shell` m4 9,740 > 8,192 and m0plus 10,008 > 8,192, `signal` m4 2,680 > 2,560 | refused (budgets) |
 | DCB Cortex-M without `-ffunction-sections -fdata-sections` | 21.3 | text 112,284 (-30, alignment) | kept with sections: an image link with `--gc-sections` drops unused functions only with them |
 | DCB Cortex-M + `-pipe` | 19.5 | same sizes | not adopted: within noise |
-| Sunlit Cortex-M `-ffreestanding -nostdlib -Os` (current), 8 Cells x 2 cores | 37.5 | text 120,566, every budget met | kept |
-| Sunlit + `-ffunction-sections -fdata-sections -fno-ident` | 33.5 | text 120,560; per Cell and core -6 to +8 bytes (`osp` m4 +8, `sunshine_link` m4 +7), every budget met | not adopted now: some Cells grow by a few bytes and the gain appears only in a `--gc-sections` image link, which Sunlit does not measure; recommended once a firmware image link of a Sunlit Provider is measured |
 
 No flag that changes semantics was tried or added. Every compile flag stays as
 it was; the only link change is the fixture reproducibility (15.2).
@@ -788,13 +877,10 @@ it was; the only link change is the fixture reproducibility (15.2).
 |---|---|---|
 | DCB | `07112980` | sync to `073aa7a`; `package.py` `--no-object-cache`; `local/c-build-and-test.md` names the cache, `--all`, `--jobs`, `--prune-object-cache` |
 | WSB | `9c54b0d7` | sync to `073aa7a`; `product_hooks.py` `run_command.concurrent = True`, observations numbered by `unit_index`; `package.py` `--no-object-cache`; `local/c-build-and-test.md` |
-| Hatbit template | `786c98e` | sync to `073aa7a` (also carries `7f58df9` and `c2bc7df`) |
-| Sunset | `81cd577` | sync from the Hatbit template; `package.py` `--no-object-cache`; `local/c-build-and-test.md` |
-| Sunlit | `0759bc0` | sync from the Hatbit template; `providers/build.py` and `providers/cross_build.py` compile through `comsect1_maint.object_cache` on the pool (`--jobs`, `--no-object-cache`), `ar rcsD`; `providers/registry.py` loads the package by file path |
 
 ### 15.7 Verification
 
-- Template and Hatbit template: `comsect1_maint/test` 101 tests pass (17 new in
+- Template: `comsect1_maint/test` 101 tests pass (17 new in
   `test_object_cache.py`: depfile parsing, absolute-path rule, ordered pool,
   miss then hit with identical bytes, cold = warm down to an `ar rcsD` archive,
   in-run store, header change, shadowing header, compiler identity, argument,
@@ -814,13 +900,7 @@ it was; the only link change is the fixture reproducibility (15.2).
   `WSB_FOUNDATION_TEST_ARCHIVE` (`python`), and `tool/registry` expects one
   `fixture_units` entry where WSB's `cells.json` has two (repository state,
   not the tools).
-- Sunset: `build.py --all --run-tests` (4 Cells) passes; `tool/gate`,
-  `tool/native_gate`, `tool/package` pass; `python` needs
-  `SUNSET_VECTORCAST_TEST_ROOT`.
-- Sunlit: `providers/build.py --cell <c> --run-tests` and
-  `providers/cross_build.py --cell <c>` for all 8 Cells, `virtual_board` (25),
-  `comsect1_maint/test` and `recipes.py check` pass.
-- `sync.py --check` and `text_format.py` pass in all six repositories.
+- `sync.py --check` and `text_format.py` pass in the template, DCB and WSB.
 
 ## 16. Consumed dependencies are recorded, not locked (r4, 2026-11-03)
 

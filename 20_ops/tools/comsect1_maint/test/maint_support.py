@@ -106,7 +106,7 @@ def c_entry(path, targets=("windows",), **extra):
 
 def product(root, shape, cells, cores=None, changes=None):
     """Write a fixture product: maint_config.json of `shape` (with `changes` applied to its registry) and
-    cells.json; returns its Settings."""
+    the Cell registry at the configured `registry.path`; returns its Settings."""
     raw = fixture_config(shape)
     if changes:
         raw["registry"].update(changes)
@@ -116,5 +116,5 @@ def product(root, shape, cells, cores=None, changes=None):
         registry = {"cores": cores if cores is not None else {"cortex-m4": ["-mthumb"]}, "cells": cells}
     else:
         registry = {"cells": cells}
-    write(tools / "cells.json", json.dumps(registry, indent=2) + "\n")
+    write(pathlib.Path(root).joinpath(*raw["registry"]["path"].split("/")), json.dumps(registry, indent=2) + "\n")
     return config.load(str(tools / "maint_config.json"))

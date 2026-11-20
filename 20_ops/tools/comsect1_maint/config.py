@@ -89,16 +89,12 @@ class Settings:
         self.repo_root = os.path.abspath(repo_root)
         self.path = path
         product = raw["product"]
-        self.product_id = product["id"]
-        self.symbol_prefix = product["symbol_prefix"]
-        self.environment_prefix = product["environment_prefix"]
-        self.image_record_product = product["image_record_product"]
-        self.language = raw["language"]
-        self.registry = raw["registry"]
-        self.host_build = raw["host_build"]
-        self.cross_build = raw["cross_build"]
-        self.native_gate = raw["native_gate"]
-        self.hooks = raw["hooks"]
+        self.product_id, self.symbol_prefix = product["id"], product["symbol_prefix"]
+        self.environment_prefix, self.image_record_product = (product["environment_prefix"],
+                                                              product["image_record_product"])
+        self.language, self.registry, self.hooks = raw["language"], raw["registry"], raw["hooks"]
+        self.host_build, self.cross_build, self.native_gate = (raw["host_build"], raw["cross_build"],
+                                                               raw["native_gate"])
         self._hook_module = None
 
     def path_of(self, relative):

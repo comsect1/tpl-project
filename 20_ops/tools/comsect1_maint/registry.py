@@ -187,9 +187,10 @@ def _settings(settings):
 def checked_original_path(path):
     """The resolved path after refusing a linked or reparse component on the way (str)."""
     try:
-        return str(_guard.checked_path(path))
+        resolved = _guard.checked_path(path)
     except (OSError, ValueError) as error:
         raise RegistryError("unsafe input path %s: %s" % (path, error)) from error
+    return str(resolved)
 
 
 class Cell:
@@ -234,7 +235,7 @@ class Cell:
                  "Cell %s: include_roots must be a non-empty list of strings" % name)
         self.depends_on = entry["depends_on"]
         _require(isinstance(self.depends_on, list) and all(isinstance(v, str) for v in self.depends_on)
-                 and len(set(self.depends_on)) == len(self.depends_on) and name not in self.depends_on,
+                 and name not in self.depends_on and sorted(set(self.depends_on)) == sorted(self.depends_on),
                  "Cell %s: depends_on must be a list of other Cell names without duplicates" % name)
         self.sdk_dependencies = entry.get("sdk_dependencies", [])
         sdk = policy["sdk_dependencies"]
@@ -495,7 +496,8 @@ class Cell:
                     matches_pin=observed["head"] == self.external_headers["commit"])
 
     def cross_cores(self):
-        return list(self.targets.get("arm", {}).get("cross_cores", []))
+        arm = self.targets.get("arm", {})
+        return list(arm.get("cross_cores", []))
 
     def standard_roots(self):
         """The hosted vocabulary roots: [the Foundation's fnd-sdk-standard include directory] for a Cell
@@ -520,7 +522,7 @@ class Cell:
 
     def passive_include_roots(self):
         """Owner source inputs for declared passive vocabulary (cells.json passive_include_roots), absolute."""
-        return [os.path.join(self.settings.repo_root, *root.split("/")) for root in self.passive_roots]
+        return list(map(self.settings.path_of, self.passive_roots))
 
     def dependency_closure(self):
         """Every Cell this Cell depends on, direct or not, in dependency order, without repeats."""
@@ -699,7 +701,7 @@ class RustCell:
                  "Cell %s: edition %r is not a valid Rust edition" % (name, self.edition))
         self.depends_on = entry["depends_on"]
         _require(isinstance(self.depends_on, list) and all(isinstance(v, str) for v in self.depends_on)
-                 and len(set(self.depends_on)) == len(self.depends_on) and name not in self.depends_on,
+                 and name not in self.depends_on and sorted(set(self.depends_on)) == sorted(self.depends_on),
                  "Cell %s: depends_on must be a list of other Cell names without duplicates" % name)
         self.dependencies = []
         repo = settings.repo_root
@@ -795,8 +797,9 @@ def _git(checkout, arguments):
 
 def _inside(path, repo_root):
     path, repo = os.path.realpath(path), os.path.realpath(repo_root)
-    return os.path.splitdrive(path)[0].lower() == os.path.splitdrive(repo)[0].lower() \
-        and os.path.commonpath([path, repo]) == repo
+    if os.path.normcase(os.path.splitdrive(path)[0]) != os.path.normcase(os.path.splitdrive(repo)[0]):
+        return False
+    return os.path.commonpath([path, repo]) == repo
 
 
 def _same_path(first, second):
@@ -1190,8 +1193,8 @@ def _resolve_standard_checkout(settings, pin, override):
                 details)
     checkout = dependency_checkout_root(root, settings.repo_root, "the fnd-sdk-standard checkout",
                                         "found through %s" % source, details)
-    header = os.path.join(checkout, *pin["public_header"].split("/"))
     observed = observed_checkout(checkout)
+    header = os.path.join(checkout, *pin["public_header"].split("/"))
     if not os.path.isfile(header):
         raise RegistryError(
             "the fnd-sdk-standard public header %s is missing in the checkout %s (found through %s; HEAD %s, dirty %s, "
@@ -1406,6 +1409,7 @@ def authored_cells(cells):
 
 def get_cell(name, settings=None):
     cells = load_registry(settings)["cells"]
-    if name not in cells:
+    cell = cells.get(name)
+    if cell is None:
         raise RegistryError("unknown Cell %r (registry holds: %s)" % (name, ", ".join(sorted(cells))))
-    return cells[name]
+    return cell

@@ -389,13 +389,13 @@ def declared_functions(text, prefix):
                 if depth == 0 and opened_after == ")":
                     statement = []  # the body of a function definition: no declaration to export
         elif depth == 0:
-            if token == ";":
-                name = _declared_function(statement, prefix)
-                if name is not None:
-                    names.append(name)
-                statement = []
-            else:
+            if token != ";":
                 statement.append(token)
+                continue
+            name = _declared_function(statement, prefix)
+            if name is not None:
+                names.append(name)
+            statement = []
     return names
 
 
@@ -428,7 +428,8 @@ def header_functions(cell, preprocessed=None):
     else:
         text = header_text(preprocessed, header_path)
     names = declared_functions(text, cell.function_prefix)
-    if (not names and not cell.provider) or len(set(names)) != len(names):
+    duplicated = len(set(names)) < len(names)
+    if duplicated or not (names or cell.provider):
         raise BuildError("public header yields no function set or a duplicate: %s" % header_path)
     return names
 
@@ -441,8 +442,7 @@ def _exported_functions(exported_cells, env, run_dir):
     for exported in exported_cells:
         header_path = os.path.join(exported.root, *exported.public_header.split("/"))
         unit_path = os.path.join(run_dir, "tmp", "export_%s.c" % exported.name)
-        with open(unit_path, "w", encoding="utf-8", newline="\n") as handle:
-            handle.write('#include "%s"\n' % header_path.replace("\\", "/"))
+        process.write_text(unit_path, '#include "%s"\n' % header_path.replace("\\", "/"))
         done = _run(_unit_flags(exported) + ["-E"] + _unit_includes(exported) + [unit_path], env, run_dir,
                     "preprocess the public header of %s" % exported.name)
         functions.extend(header_functions(exported, done.stdout))
@@ -523,8 +523,7 @@ def _abi_mismatch(probe_cell, abi, command, env, run_dir, failure):
     gcc measures it), the mirror and the header paths and the next step; the values go to `details`."""
     source, probes = _measure_source(probe_cell, abi)
     path = os.path.join(run_dir, "abi_measure_%s.c" % probe_cell.name)
-    with open(path, "w", encoding="utf-8", newline="\n") as handle:
-        handle.write(source)
+    process.write_text(path, source)
     found = {}
     try:
         done = subprocess.run(_gcc_response_command(command + [path], run_dir), env=env, cwd=run_dir,
@@ -1087,13 +1086,13 @@ def _build_in_run(cell, linked, run_id, run_dir, sanitize, cache, cache_before, 
     # the library links, as data, plus the configured alias exports of a Provider's own image.
     aliases = export_aliases(cell, settings)
     def_path = os.path.join(run_dir, cell.definition_file)
-    with open(def_path, "w", encoding="utf-8", newline="\n") as handle:
-        handle.write(definition_text(cell, providers, functions, aliases))
-    functions = [provider.registration for provider in providers] + functions + [alias for alias, _ in aliases]
+    process.write_text(def_path, definition_text(cell, providers, functions, aliases))
+    registrations = [provider.registration for provider in providers]
+    functions = registrations + functions + [alias for alias, _ in aliases]
 
-    library_path = os.path.join(run_dir, cell.library_name)
     object_dir = os.path.join(tmp_dir, "objects")
     os.mkdir(object_dir)
+    library_path = os.path.join(run_dir, cell.library_name)
     objects = []
     defined = {}
     if NM_PATH is None or not os.path.isfile(NM_PATH):
@@ -1204,8 +1203,7 @@ def _build_in_run(cell, linked, run_id, run_dir, sanitize, cache, cache_before, 
     if stray:
         raise BuildError("unexpected build products in the run directory: %s" % stray)
 
-    with open(library_path, "rb") as handle:
-        digest = hashlib.sha256(handle.read()).hexdigest()
+    digest = process.sha256_file(library_path)
     image_record = _write_cell_image_record(cell.stem, providers, library_path, digest) if providers else None
     if inputs_end is not None:
         inputs_end(inputs_token, cell, library_path, image_record)
@@ -1260,9 +1258,7 @@ def _build_in_run(cell, linked, run_id, run_dir, sanitize, cache, cache_before, 
         record = evidence(cell, run_dir, record)
         if not isinstance(record, dict):
             raise BuildError("the build_evidence hook returned no record")
-    with open(os.path.join(run_dir, "build_record.json"), "w", encoding="utf-8", newline="\n") as handle:
-        json.dump(record, handle, indent=2, sort_keys=True)
-        handle.write("\n")
+    process.write_json(os.path.join(run_dir, "build_record.json"), record, sort_keys=True)
     return library_path
 
 

@@ -25,14 +25,16 @@ class HostBuildTest(unittest.TestCase):
     def setUpClass(cls):
         cls.work = support.Run("host_build")
         root = cls.work.folder("product")
-        support.c_cell(root, "engine", "wsb")
-        support.c_cell(root, "provider/cstat", "wsb")
-        support.write(root / "10_pkg" / "c" / "engine" / "membrane" / "xpt_wsb_engine.h",
-                      "/* int wsb_engine_hidden(void); */\n// int wsb_engine_line(void);\n"
-                      "int wsb_engine_open(void);\nconst char *wsb_engine_name(int index);\n")
+        support.c_cell(root, "engine", "pbk")
+        support.c_cell(root, "provider/analyzer", "pbk")
+        support.write(root / "10_pkg" / "c" / "engine" / "membrane" / "xpt_pbk_engine.h",
+                      "/* int pbk_engine_hidden(void); */\n// int pbk_engine_line(void);\n"
+                      "int pbk_engine_open(void);\nconst char *pbk_engine_name(int index);\n")
         cells = {"engine": support.c_entry("engine"),
-                 "cstat": support.c_entry("provider/cstat", sdk_dependencies=["wsb_shell"])}
-        cls.settings = support.product(root, "sunset", cells, cores={})
+                 "analyzer": support.c_entry("provider/analyzer", ("windows", "arm"),
+                                             sdk_dependencies=["relay_shell", "relay_wire"],
+                                             budget={"cortex-m4": {"text": 2048, "data": 64, "bss": 256}})}
+        cls.settings = support.product(root, "provider_package", cells)
         cls.cells = registry.load_registry(cls.settings)["cells"]
 
     @classmethod
@@ -40,7 +42,7 @@ class HostBuildTest(unittest.TestCase):
         cls.work.close()
 
     def test_header_functions_skip_comments(self):
-        self.assertEqual(build.header_functions(self.cells["engine"]), ["wsb_engine_open", "wsb_engine_name"])
+        self.assertEqual(build.header_functions(self.cells["engine"]), ["pbk_engine_open", "pbk_engine_name"])
         self.assertEqual(build._strip_comments("a /* b */ c // d\ne"), "a  c \ne")
 
     def test_header_functions_follow_a_declared_function_prefix(self):
@@ -61,25 +63,27 @@ class HostBuildTest(unittest.TestCase):
             build._export_table("nothing", "x.dll")
 
     def test_export_aliases_and_definition_file(self):
-        provider = self.cells["cstat"]
+        provider = self.cells["analyzer"]
         aliases = build.export_aliases(provider, self.settings)
-        self.assertEqual(aliases, [("wsb_provider_negotiate", "wsb_provider_cstat_negotiate"),
-                                   ("wsb_provider_open", "wsb_provider_cstat_open")])
+        self.assertEqual(aliases, [("pbk_provider_describe", "pbk_provider_analyzer_describe"),
+                                   ("pbk_provider_attach", "pbk_provider_analyzer_attach"),
+                                   ("pbk_provider_release", "pbk_provider_analyzer_release")])
         self.assertEqual(build.export_aliases(self.cells["engine"], self.settings), [])
         text = build.definition_text(provider, [provider], [], aliases)
-        self.assertEqual(text, "LIBRARY wsb_provider_cstat.dll\nEXPORTS\n    wsb_provider_cstat_registration DATA\n"
-                               "    wsb_provider_negotiate = wsb_provider_cstat_negotiate\n"
-                               "    wsb_provider_open = wsb_provider_cstat_open\n")
+        self.assertEqual(text, "LIBRARY pbk_provider_analyzer.dll\nEXPORTS\n    pbk_provider_analyzer_registration DATA\n"
+                               "    pbk_provider_describe = pbk_provider_analyzer_describe\n"
+                               "    pbk_provider_attach = pbk_provider_analyzer_attach\n"
+                               "    pbk_provider_release = pbk_provider_analyzer_release\n")
         bad = json.loads(json.dumps(self.settings.raw))
-        bad["host_build"]["provider_export_aliases"] = ["other_negotiate"]
+        bad["host_build"]["provider_export_aliases"] = ["other_describe"]
         settings = support.config.Settings(bad, self.settings.repo_root, self.settings.path)
         with self.assertRaisesRegex(build.BuildError, "must start with"):
             build.export_aliases(provider, settings)
 
     def test_definition_file_without_aliases(self):
         engine = self.cells["engine"]
-        self.assertEqual(build.definition_text(engine, [], ["wsb_engine_open"], []),
-                         "LIBRARY wsb_engine.dll\nEXPORTS\n    wsb_engine_open\n")
+        self.assertEqual(build.definition_text(engine, [], ["pbk_engine_open"], []),
+                         "LIBRARY pbk_engine.dll\nEXPORTS\n    pbk_engine_open\n")
 
     def test_cl_response_file_and_command(self):
         path = self.work.path / "cl.rsp"

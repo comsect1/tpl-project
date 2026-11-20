@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Kim Hyeongjeong (comsect1)
-"""path_guard: every original component is checked before canonicalization (moved from WSB/Sunset)."""
+"""path_guard: every original component is checked before canonicalization."""
 import os
 from pathlib import Path
 import unittest
@@ -47,6 +47,19 @@ class PathGuardTest(unittest.TestCase):
         with mock.patch.object(guard.os.path, "isjunction", side_effect=lambda p: Path(p) == anchor or original(p)):
             with self.assertRaisesRegex(ValueError, "reparse"):
                 guard.checked_path(header)
+
+    def test_every_component_must_exist(self):
+        """P2: a component that is absent on the way is refused, not skipped."""
+        support.write(self.root / "sdk" / "header.h", "x\n")
+        for raw in (self.root / "absent" / ".." / "sdk" / "header.h", self.root / "sdk" / "absent.h"):
+            with self.subTest(raw=str(raw)), self.assertRaises(OSError):
+                guard.checked_path(raw)
+
+    def test_relative_value_is_anchored_at_the_current_directory(self):
+        """P1, P4: a relative value is walked from the current directory and answered resolved."""
+        header = support.write(self.root / "sdk" / "header.h", "x\n")
+        with mock.patch.object(guard.Path, "cwd", return_value=self.root):
+            self.assertEqual(guard.checked_path(os.path.join("sdk", "header.h")), header.resolve())
 
     @unittest.skipUnless(os.name == "nt", "Windows path semantics")
     def test_ambiguous_windows_paths_are_refused(self):

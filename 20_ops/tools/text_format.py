@@ -28,8 +28,10 @@ sys.dont_write_bytecode = True
 
 ROW_PATTERN = re.compile(r"^i/\S*\s+w/(?P<work>\S+)\s+attr/(?P<attributes>.*?)\t(?P<path>.*)$")
 EOL_LF_PATTERN = re.compile(r"(^|\s)eol=lf($|\s)")
-REPARSE_FLAG = 0x400
+REPARSE_FLAG = stat.FILE_ATTRIBUTE_REPARSE_POINT
 CREATE_NO_WINDOW = 0x08000000
+GIT_ROOT_TIMEOUT_SECONDS = 60
+GIT_LIST_TIMEOUT_SECONDS = 120
 
 
 class TextFormatError(Exception):
@@ -41,14 +43,15 @@ def _window_flags() -> int:
 
 
 def _is_link(path: str) -> bool:
-    if not os.path.lexists(path):
+    """True when the entry itself (not its target) is a symbolic link, reparse point or junction."""
+    try:
+        entry = os.lstat(path)
+    except (FileNotFoundError, NotADirectoryError):
         return False
-    info = os.lstat(path)
-    return (
-        stat.S_ISLNK(info.st_mode)
-        or bool(getattr(info, "st_file_attributes", 0) & REPARSE_FLAG)
-        or (hasattr(os.path, "isjunction") and os.path.isjunction(path))
-    )
+    if stat.S_ISLNK(entry.st_mode) or getattr(entry, "st_file_attributes", 0) & REPARSE_FLAG:
+        return True
+    junction_test = getattr(os.path, "isjunction", None)
+    return junction_test is not None and bool(junction_test(path))
 
 
 def _resolve_safe_repo_path(repo_root: str, relative_path: str) -> str:
@@ -62,15 +65,16 @@ def _resolve_safe_repo_path(repo_root: str, relative_path: str) -> str:
     candidate = os.path.abspath(os.path.join(root_abs, *parts))
     if not os.path.normcase(candidate).startswith(os.path.normcase(root_prefix)):
         raise TextFormatError(f"Tracked path escapes repository root: {relative_path}")
-    cursor = candidate
-    while os.path.normcase(cursor) != os.path.normcase(root_abs):
-        if _is_link(cursor):
+    for depth in range(len(parts), 0, -1):
+        if _is_link(os.path.join(root_abs, *parts[:depth])):
             raise TextFormatError(f"Refusing to operate on symbolic link or reparse point: {relative_path}")
-        parent = os.path.dirname(cursor)
-        if parent == cursor:
-            break
-        cursor = parent
     return candidate
+
+
+def _git_text(arguments: list[str], timeout: int) -> subprocess.CompletedProcess:
+    """Run `git <arguments>` without a window and stdin closed; output decoded as UTF-8."""
+    options = {"stdin": subprocess.DEVNULL, "timeout": timeout, "creationflags": _window_flags(), "check": False}
+    return subprocess.run(["git", *arguments], capture_output=True, encoding="utf-8", errors="replace", **options)
 
 
 def find_repository_root(start_dir: str | None = None) -> str:
@@ -81,17 +85,7 @@ def find_repository_root(start_dir: str | None = None) -> str:
     last_exc: Exception | None = None
     for cwd in candidates:
         try:
-            proc = subprocess.run(
-                ["git", "-C", cwd, "rev-parse", "--show-toplevel"],
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                stdin=subprocess.DEVNULL,
-                timeout=60,
-                creationflags=_window_flags(),
-                check=False,
-            )
+            proc = _git_text(["-C", cwd, "rev-parse", "--show-toplevel"], GIT_ROOT_TIMEOUT_SECONDS)
         except (OSError, subprocess.SubprocessError) as exc:
             last_exc = exc
             continue
@@ -106,28 +100,8 @@ def find_repository_root(start_dir: str | None = None) -> str:
 def get_non_canonical_text(repo_root: str) -> list[tuple[str, str]]:
     """Return `[(problem, relative_path)]` for files governed by `eol=lf`."""
     try:
-        proc = subprocess.run(
-            [
-                "git",
-                "-C",
-                repo_root,
-                "-c",
-                "core.quotepath=false",
-                "ls-files",
-                "--eol",
-                "--cached",
-                "--others",
-                "--exclude-standard",
-            ],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            stdin=subprocess.DEVNULL,
-            timeout=120,
-            creationflags=_window_flags(),
-            check=False,
-        )
+        proc = _git_text(["-C", repo_root, "-c", "core.quotepath=false", "ls-files", "--eol", "--cached",
+                          "--others", "--exclude-standard"], GIT_LIST_TIMEOUT_SECONDS)
     except (OSError, subprocess.SubprocessError) as exc:
         raise TextFormatError(f"git ls-files --eol failed: {exc}") from exc
     if proc.returncode != 0:

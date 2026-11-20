@@ -24,13 +24,13 @@ class ConfigTest(unittest.TestCase):
             config.validate(raw)
 
     def test_every_product_shape_loads(self):
-        for name in ("dcb", "hsb", "wsb", "sunset"):
+        for name, product_id in (("dcb", "dcb"), ("hsb", "hsb"), ("wsb", "wsb"), ("provider_package", "probekit")):
             with self.subTest(product=name):
                 root = self.work.folder("shape_" + name)
                 path = support.write(root / "20_ops" / "tools" / "maint_config.json",
                                      json.dumps(support.fixture_config(name)))
                 settings = config.load(str(path))
-                self.assertEqual(settings.product_id, name)
+                self.assertEqual(settings.product_id, product_id)
                 self.assertEqual(settings.repo_root, str(root))
 
     def test_unknown_key_absolute_path_and_language_keys_are_refused(self):

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Kim Hyeongjeong (comsect1)
-"""Gate report boundary checks (moved from WSB/Sunset, with DCB's outcome_summary cases); no process."""
+"""Gate report boundary checks (with the outcome_summary cases); no process."""
 import copy
 import json
 from pathlib import Path

@@ -4,7 +4,9 @@ This is the common policy for the speed of the C build tools of the template
 maintainer package (`20_ops/tools/comsect1_maint/`: `host_build`,
 `cross_build`, `object_cache`). It never trades a build result for speed: a
 faster build gives the same bytes as a slower one. Design and measurements:
-`20_ops/03_blueprints/shared-maintainer-tools/DESIGN_DIRECTIVE.md` section 15.
+the maintainer-tools design directive of the project template repository
+(`comsect1-project-template`, `20_ops/03_blueprints/shared-maintainer-tools/DESIGN_DIRECTIVE.md`),
+section 15; a derived repository does not hold a copy of it.
 
 ## 1. Measure first
 

@@ -12,6 +12,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import pathlib
 import re
 import shutil
 import stat
@@ -26,7 +27,9 @@ REPO_ROOT = os.path.abspath(os.path.join(TOOLS_ROOT, "..", ".."))
 DEPS_FOLDER = ("10_pkg", "deps")
 
 RUN_ID_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
-REPARSE_FLAG = 0x400
+REPARSE_FLAG = stat.FILE_ATTRIBUTE_REPARSE_POINT
+READ_BLOCK_BYTES = 1 << 20
+TRASH_FOLDER = "99_trash"
 CREATE_NO_WINDOW = 0x08000000
 CREATE_NEW_PROCESS_GROUP = 0x00000200
 
@@ -55,7 +58,7 @@ def window_flags():
 def sha256_file(path):
     digest = hashlib.sha256()
     with open(path, "rb") as handle:
-        for block in iter(lambda: handle.read(1 << 20), b""):
+        for block in iter(lambda: handle.read(READ_BLOCK_BYTES), b""):
             digest.update(block)
     return digest.hexdigest()
 
@@ -65,8 +68,8 @@ def sha256_text(text):
 
 
 def write_text(path, text):
-    with open(path, "w", encoding="utf-8", newline="\n") as handle:
-        handle.write(text)
+    """Write `text` as UTF-8 with LF line ends."""
+    pathlib.Path(path).write_text(text, encoding="utf-8", newline="\n")
 
 
 def write_json(path, value, sort_keys=False):
@@ -180,109 +183,152 @@ def ordered_map(function, items, jobs):
 
 
 # ---------------------------------------------------------------- links and quarantine
+#
+# The rules L1-L3, C1-C3, I1-I3 and Q1-Q6 of the shared-maintainer-tools design directive
+# (section 3.2) are the specification of the functions below.
 
 def is_link(path):
-    """True for a symbolic link, a junction or any reparse point; False for an absent path."""
-    if not os.path.lexists(path):
+    """L1-L3: whether the entry `path` itself is a symbolic link, a reparse point or a junction."""
+    try:
+        entry = os.lstat(path)
+    except (FileNotFoundError, NotADirectoryError):
         return False
-    info = os.lstat(path)
-    return (stat.S_ISLNK(info.st_mode) or bool(getattr(info, "st_file_attributes", 0) & REPARSE_FLAG)
-            or (hasattr(os.path, "isjunction") and os.path.isjunction(path)))
+    if stat.S_ISLNK(entry.st_mode):
+        return True
+    if getattr(entry, "st_file_attributes", 0) & REPARSE_FLAG:
+        return True
+    junction_test = getattr(os.path, "isjunction", None)
+    return junction_test is not None and bool(junction_test(path))
+
+
+def _split_absolute(absolute):
+    """(drive, [segment, ...]) of an absolute path; empty segments dropped."""
+    drive, tail = os.path.splitdrive(absolute)
+    return drive, [segment for segment in tail.split(os.sep) if segment]
+
+
+def _anchor_to_leaf(absolute):
+    """The anchor of `absolute`, then every longer prefix of it, ending with `absolute`."""
+    drive, segments = _split_absolute(absolute)
+    anchor = drive + os.sep
+    return [anchor] + [os.path.join(anchor, *segments[:count]) for count in range(1, len(segments) + 1)]
 
 
 def checked_path(path, root=REPO_ROOT):
-    """The absolute `path` after refusing a location outside `root` and any linked existing ancestor."""
-    root = os.path.abspath(root)
-    candidate = os.path.abspath(path)
-    try:
-        common = os.path.commonpath([root, candidate])
-    except ValueError as error:
-        raise RuntimeError("path is outside the repository: %s" % candidate) from error
-    if os.path.normcase(common) != os.path.normcase(root):
-        raise RuntimeError("path is outside the repository: %s" % candidate)
-    cursor = candidate
-    while True:
-        if is_link(cursor):
-            raise RuntimeError("refusing linked or reparse-point path: %s" % cursor)
-        parent = os.path.dirname(cursor)
-        if parent == cursor:
-            break
-        cursor = parent
-    return candidate
+    """C1-C3: the absolute `path`, refused unless it is `root` or below it with no linked component."""
+    base, target = os.path.abspath(root), os.path.abspath(path)
+    base_drive, base_segments = _split_absolute(os.path.normcase(base))
+    target_drive, target_segments = _split_absolute(os.path.normcase(target))
+    depth = len(base_segments)
+    if target_drive != base_drive or target_segments[:depth] != base_segments:
+        raise RuntimeError("outside the repository: %s is not %s or a path below it" % (target, base))
+    for component in _anchor_to_leaf(target):
+        if is_link(component):
+            raise RuntimeError("linked or reparse-point path: %s (never followed)" % component)
+    return target
+
+
+def _identity(info):
+    return info.st_dev, info.st_ino
+
+
+def _unchanged_digest(entry, listed):
+    """I3: the sha256 of the regular file `entry` whose listing was `listed`, or a refusal."""
+    with open(entry, "rb") as handle:
+        descriptor = handle.fileno()
+        at_open = os.fstat(descriptor)
+        digest = hashlib.sha256()
+        while chunk := handle.read(READ_BLOCK_BYTES):
+            digest.update(chunk)
+        afterwards = os.lstat(entry)
+        at_end = os.fstat(descriptor)
+    same_file = _identity(listed) == _identity(at_open) == _identity(at_end) == _identity(afterwards)
+    steady = (at_open.st_size, at_open.st_mtime_ns) == (at_end.st_size, at_end.st_mtime_ns)
+    if not (same_file and steady) or is_link(entry):
+        raise RuntimeError("inventory refused, the file changed while it was read: %s" % entry)
+    return digest.hexdigest()
+
+
+def _listed_entry(entry):
+    """I2: the lstat of `entry`, refused when the entry itself is linked."""
+    if is_link(entry):
+        raise RuntimeError("inventory refused, linked or reparse-point child: %s" % entry)
+    return os.lstat(entry)
 
 
 def check_tree(path):
-    """A content inventory of `path` [(relative, kind, sha256)]; refuses links and unstable entries."""
-    inventory = []
-
-    def fail(error):
-        raise error
-
-    for directory, names, files in os.walk(path, followlinks=False, onerror=fail):
-        for name in sorted(names + files):
-            child = os.path.join(directory, name)
-            if is_link(child):
-                raise RuntimeError("refusing linked or reparse-point child: %s" % child)
-            info = os.lstat(child)
-            relative = os.path.relpath(child, path)
-            if stat.S_ISDIR(info.st_mode):
-                inventory.append((relative, "directory", None))
-            elif stat.S_ISREG(info.st_mode):
-                digest = hashlib.sha256()
-                with open(child, "rb") as handle:
-                    opened = os.fstat(handle.fileno())
-                    if (info.st_dev, info.st_ino) != (opened.st_dev, opened.st_ino):
-                        raise RuntimeError("entry changed before reading: %s" % child)
-                    for block in iter(lambda: handle.read(1024 * 1024), b""):
-                        digest.update(block)
-                    completed = os.fstat(handle.fileno())
-                current = os.lstat(child)
-                if (is_link(child) or (opened.st_dev, opened.st_ino, opened.st_size, opened.st_mtime_ns)
-                        != (completed.st_dev, completed.st_ino, completed.st_size, completed.st_mtime_ns)
-                        or (completed.st_dev, completed.st_ino) != (current.st_dev, current.st_ino)):
-                    raise RuntimeError("entry changed during reading: %s" % child)
-                inventory.append((relative, "file", digest.hexdigest()))
+    """I1-I3: [(relative path, "directory" | "file", sha256 or None)] of everything below `path`, sorted."""
+    listing = []
+    folders = [""]
+    while folders:
+        folder = folders.pop()
+        for name in os.listdir(os.path.join(path, folder)):
+            relative = os.path.join(folder, name) if folder else name
+            entry = os.path.join(path, relative)
+            listed = _listed_entry(entry)
+            if stat.S_ISDIR(listed.st_mode):
+                listing.append((relative, "directory", None))
+                folders.append(relative)
+            elif stat.S_ISREG(listed.st_mode):
+                listing.append((relative, "file", _unchanged_digest(entry, listed)))
             else:
-                raise RuntimeError("refusing non-regular entry: %s" % child)
-    return sorted(inventory)
+                raise RuntimeError("inventory refused, neither a directory nor a regular file: %s" % entry)
+    listing.sort()
+    return listing
+
+
+def _confirm_moved(run, child, root, identity, inventory):
+    """Q5 before the deletion: the run is gone and the child is the run, unchanged."""
+    if os.path.lexists(run):
+        raise RuntimeError("quarantine refused to delete: %s still exists after the move" % run)
+    checked_path(child, root)
+    if not os.path.isdir(child):
+        raise RuntimeError("quarantine refused to delete: %s is not a directory after the move" % child)
+    if _identity(os.stat(child)) != identity:
+        raise RuntimeError("quarantine refused to delete: %s is not the directory that was moved" % child)
+    if check_tree(child) != inventory:
+        raise RuntimeError("quarantine refused to delete: the content of %s differs from the run" % child)
+
+
+def _prune_empty_parents(run, root, levels):
+    """Q6: remove up to `levels` empty parents of `run` strictly below `root`; stop at the first other one."""
+    base = os.path.normcase(os.path.abspath(root))
+    for parent in [str(folder) for folder in pathlib.PurePath(run).parents][:levels]:
+        if os.path.normcase(parent) == base:
+            return
+        try:
+            checked_path(parent, root)
+            if os.listdir(parent):
+                return
+            os.rmdir(parent)
+        except (OSError, RuntimeError):
+            return
 
 
 def quarantine(run_dir, expected, child_name, root=REPO_ROOT, announce=None, prune_levels=2):
-    """Move the exact run directory `run_dir` through `<root>/99_trash/<child_name>` and delete only that child.
+    """Q1-Q6: move exactly `expected` through `<root>/99_trash/<child_name>`, verify it, delete only that child.
 
-    `expected` is the one path `run_dir` must equal. The run and the quarantine child are checked for
-    links before and after, the content inventory and the directory identity must survive the move,
-    and only then is the child deleted. Empty parents of the run (up to `prune_levels`) are removed.
-    `announce` receives a one-line preview before the move."""
-    run_dir = checked_path(run_dir, root)
-    if os.path.normcase(run_dir) != os.path.normcase(os.path.abspath(expected)):
-        raise RuntimeError("cleanup refused: not the exact run directory")
-    trash_root = checked_path(os.path.join(root, "99_trash"), root)
-    child = os.path.join(trash_root, child_name)
-    checked_path(child, root)
-    if not os.path.isdir(run_dir) or os.path.lexists(child):
-        raise RuntimeError("cleanup refused: missing run or existing quarantine child")
-    inventory = check_tree(run_dir)
-    os.makedirs(trash_root, exist_ok=True)
-    checked_path(trash_root, root)
-    before = os.stat(run_dir)
+    `announce` receives the one preview line before the move; `prune_levels` bounds the removal of
+    the run's empty parents."""
+    wanted = os.path.normcase(os.path.abspath(expected))
+    run = checked_path(run_dir, root)
+    if os.path.normcase(run) != wanted:
+        raise RuntimeError("cleanup refused: %s is not the exact run directory %s" % (run, expected))
+    trash = checked_path(os.path.join(root, TRASH_FOLDER), root)
+    child = checked_path(os.path.join(trash, child_name), root)
+    if os.path.dirname(child) != trash or os.path.basename(child) != child_name:
+        raise RuntimeError("cleanup refused: quarantine child name %r is not one plain segment" % child_name)
+    if not os.path.isdir(run):
+        raise RuntimeError("cleanup refused: missing run directory %s" % run)
+    if os.path.lexists(child):
+        raise RuntimeError("cleanup refused: existing quarantine child %s is left untouched" % child)
+    identity = _identity(os.stat(run))
+    inventory = check_tree(run)
+    os.makedirs(trash, exist_ok=True)
+    checked_path(trash, root)
     if announce is not None:
-        announce("cleanup: preview source=%s entries=%d quarantine=%s" % (run_dir, len(inventory), child))
-    os.rename(run_dir, child)
-    if os.path.lexists(run_dir) or not os.path.isdir(child):
-        raise RuntimeError("quarantine failed verification")
-    checked_path(child, root)
-    after = os.stat(child)
-    if (before.st_dev, before.st_ino) != (after.st_dev, after.st_ino):
-        raise RuntimeError("quarantine identity differs from the run")
-    if check_tree(child) != inventory:
-        raise RuntimeError("quarantine content differs from the run")
+        announce("cleanup: preview source=%s quarantine=%s entries=%d" % (run, child, len(inventory)))
+    os.rename(run, child)
+    _confirm_moved(run, child, root, identity, inventory)
     shutil.rmtree(child)
-    level = run_dir
-    for _ in range(prune_levels):
-        level = os.path.dirname(level)
-        try:
-            checked_path(level, root)
-            os.rmdir(level)
-        except (OSError, RuntimeError):
-            break
+    _prune_empty_parents(run, root, prune_levels)
