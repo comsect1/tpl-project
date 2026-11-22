@@ -811,9 +811,12 @@ def input_owner_selection(config, inputs, cell):
 def run_native_lane(config, paths, cell, units, clang, resource_include, lane_dir):
     lane_dir.mkdir()
     roots = include_directories(config, cell)
-    configs, inputs_of, receipts = [], {}, []
-    for entry in units:
-        item, inputs = configuration_for(config, clang, resource_include, roots, cell, entry, lane_dir)
+    configs, inputs_of = [], {}
+    # Each unit's header closure is one independent clang -M; results keep unit order.
+    planned = process.ordered_map(
+        lambda entry: configuration_for(config, clang, resource_include, roots, cell, entry, lane_dir),
+        units, process.default_jobs())
+    for item, inputs in planned:
         configs.append(item)
         inputs_of[item["configuration_id"]] = inputs
     ids = [item["configuration_id"] for item in configs]
@@ -823,8 +826,11 @@ def run_native_lane(config, paths, cell, units, clang, resource_include, lane_di
     plan = {"schema": "comsect1.gate.native-analysis-plan",
             "targets": [{"cell_root": str(cell).replace("\\", "/"), "configurations": configs}]}
     timeout = config["timeouts_seconds"]["native_input"]
+    # A receipt binds only its own configuration (without its authority) and its target root, so
+    # every snapshot is produced from one plan written before any authority is known.
+    write_json(plan_path, plan)
+    commands = []
     for item in configs:
-        write_json(plan_path, plan)
         cid = item["configuration_id"]
         receipt = lane_dir / ("receipt-%s.json" % cid)
         command = [paths["native_input"], "--plan", plan_path, "--configuration", cid,
@@ -838,11 +844,19 @@ def run_native_lane(config, paths, cell, units, clang, resource_include, lane_di
             descriptor = lane_dir / ("publication-%s-%d.json" % (cid, index))
             write_json(descriptor, publication)
             command += ["--publication", descriptor]
+        commands.append((item, cid, receipt, command))
+
+    def publish(job):
+        item, cid, receipt, command = job
         code, out, err = run_process("native-input " + cid, command, timeout, lane_dir,
                                      lane_dir / ("native-input-%s.txt" % cid))
         authority = out.strip()
         if code != 0 or AUTHORITY_PATTERN.fullmatch(authority) is None:
             raise ToolError(EXIT_NATIVE_INPUT_FAILED, "native-input failed for %s (exit %d): %s" % (cid, code, err.strip()[:400]))
+        return authority
+
+    receipts = []
+    for (item, _, receipt, _), authority in zip(commands, process.ordered_map(publish, commands, process.default_jobs())):
         item["publication_authority_id"] = authority
         receipts.append(receipt)
     write_json(plan_path, plan)
