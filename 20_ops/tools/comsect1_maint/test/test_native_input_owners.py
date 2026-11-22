@@ -126,9 +126,41 @@ class InputOwnerTests(unittest.TestCase):
         self.assertEqual(command[command.index('--source-cell') + 1], str(source.parent.parent))
         descriptor = Path(command[command.index('--publication') + 1])
         self.assertEqual(json.loads(descriptor.read_bytes()), row)
-        self.assertIn('source_entry=' + str(source), command)
-        self.assertIn('sdk_entry=' + str(header), command)
+        self.assertEqual(command[command.index('--configuration') + 1], 'translation')
+        selected = Path(command[command.index('--inputs') + 1])
+        self.assertEqual(json.loads(selected.read_bytes()), {'translation': inputs})
         self.assertEqual(item['publication_authority_id'], 'sha256:' + 'a' * 64)
+        gate = commands[1]
+        self.assertEqual(gate[gate.index('--native-publication-receipt') + 1],
+                         command[command.index('--receipt') + 1])
+
+    def test_one_native_input_call_snapshots_every_unit_under_one_authority(self):
+        library = self.file('library/header.h')
+        shared = self.file('library/shared.h')
+        planned = [({'configuration_id': 'first', 'publication_authority_id': None},
+                    {'shared': str(shared)}),
+                   ({'configuration_id': 'second', 'publication_authority_id': None},
+                    {'library': str(library), 'shared': str(shared)})]
+        commands = []
+        def process(name, command, *args):
+            commands.append([str(arg) for arg in command])
+            return (0, 'sha256:' + 'b' * 64 + '\n', '') if name.startswith('native-input') else (0, '', '')
+        with patch.object(driver, 'include_directories', return_value=[]), \
+             patch.object(driver, 'configuration_for', side_effect=planned), \
+             patch.object(driver, 'run_process', side_effect=process), \
+             patch.object(driver, 'read_report', return_value={'verdict': 'PASS'}):
+            driver.run_native_lane(self.config, {'native_input': 'owner-input', 'gate': 'owner-gate'},
+                                   self.cell, ['first.c', 'second.c'], 'clang', 'resource', self.root / 'lane')
+        native_input, gate = commands
+        self.assertEqual([native_input[index + 1] for index, arg in enumerate(native_input)
+                          if arg == '--configuration'], ['first', 'second'])
+        selected = Path(native_input[native_input.index('--inputs') + 1])
+        self.assertEqual(json.loads(selected.read_bytes()),
+                         {'first': planned[0][1], 'second': planned[1][1]})
+        self.assertEqual(gate.count('--native-publication-receipt'), 1)
+        plan = json.loads((self.root / 'lane' / 'plan.json').read_bytes())
+        self.assertEqual({item['publication_authority_id']
+                          for item in plan['targets'][0]['configurations']}, {'sha256:' + 'b' * 64})
 
     def test_dotdot_checks_the_cancelled_component(self):
         membrane = self.root / 'sdk' / 'membrane'

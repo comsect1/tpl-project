@@ -39,11 +39,16 @@ Gate's own message. Before the native lane analyses, the pinned clang
 preprocesses a one-line probe with the lane's flags and the lane fails closed
 unless `__STDC_VERSION__` expands to the standard's value; the observed value
 is recorded as `c_standard` in `summary.json`.
+One `comsect1-native-input` call snapshots the external inputs of every
+translation unit of the lane: it takes every configuration (`--configuration`)
+and their external inputs as one JSON file (`--inputs`, configuration id ->
+input id -> path), captures an input that several units select once, and
+writes one receipt whose authority every configuration names.
 `publications` (optional) selects the input owner protocol: when the member is
-present (even `[]`), each `comsect1-native-input` call names the original
-source Cells of its external inputs (`--source-cell`) and the selected SDK
-publication roots (`--publication`), which needs a native-input that accepts
-them; when it is absent, external inputs are passed by id only.
+present (even `[]`), the call names the original source Cells of the lane's
+external inputs (`--source-cell`) and the selected SDK publication roots
+(`--publication`), which needs a native-input that accepts them; when it is
+absent, external inputs are passed by id only.
 
 Only an established violation blocks. The Gate verdict fixes the handoff and the
 Gate exit: FAIL is BLOCK and exit 1; INDETERMINATE, REQ and WARN are
@@ -825,45 +830,39 @@ def run_native_lane(config, paths, cell, units, clang, resource_include, lane_di
     plan_path = lane_dir / "plan.json"
     plan = {"schema": "comsect1.gate.native-analysis-plan",
             "targets": [{"cell_root": str(cell).replace("\\", "/"), "configurations": configs}]}
-    timeout = config["timeouts_seconds"]["native_input"]
-    # A receipt binds only its own configuration (without its authority) and its target root, so
-    # every snapshot is produced from one plan written before any authority is known.
+    # The receipt binds every configuration (without its authority) and its target root, so the
+    # snapshot is produced from one plan written before the authority is known. One snapshot
+    # holds every external input once, however many units select it; the input paths go in a
+    # file, since the command line of comsect1-native-input is limited (32767 characters on
+    # Windows).
     write_json(plan_path, plan)
-    commands = []
-    for item in configs:
-        cid = item["configuration_id"]
-        receipt = lane_dir / ("receipt-%s.json" % cid)
-        command = [paths["native_input"], "--plan", plan_path, "--configuration", cid,
-                   "--snapshot", lane_dir / ("snapshot-" + cid), "--receipt", receipt]
-        for key, path in inputs_of[cid].items():
-            command += ["--input", "%s=%s" % (key, path)]
-        sources, publications = input_owner_selection(config, inputs_of[cid], cell)             if "publications" in config else ([], [])
+    inputs_path = lane_dir / "native-inputs.json"
+    write_json(inputs_path, {cid: {key: str(path) for key, path in inputs_of[cid].items()} for cid in ids})
+    receipt = lane_dir / "receipt.json"
+    command = [paths["native_input"], "--plan", plan_path, "--inputs", inputs_path,
+               "--snapshot", lane_dir / "snapshot", "--receipt", receipt]
+    for cid in ids:
+        command += ["--configuration", cid]
+    if "publications" in config:
+        union = {key: path for cid in ids for key, path in inputs_of[cid].items()}
+        sources, publications = input_owner_selection(config, union, cell)
         for source in sources:
             command += ["--source-cell", source]
         for index, publication in enumerate(publications):
-            descriptor = lane_dir / ("publication-%s-%d.json" % (cid, index))
+            descriptor = lane_dir / ("publication-%d.json" % index)
             write_json(descriptor, publication)
             command += ["--publication", descriptor]
-        commands.append((item, cid, receipt, command))
-
-    def publish(job):
-        item, cid, receipt, command = job
-        code, out, err = run_process("native-input " + cid, command, timeout, lane_dir,
-                                     lane_dir / ("native-input-%s.txt" % cid))
-        authority = out.strip()
-        if code != 0 or AUTHORITY_PATTERN.fullmatch(authority) is None:
-            raise ToolError(EXIT_NATIVE_INPUT_FAILED, "native-input failed for %s (exit %d): %s" % (cid, code, err.strip()[:400]))
-        return authority
-
-    receipts = []
-    for (item, _, receipt, _), authority in zip(commands, process.ordered_map(publish, commands, process.default_jobs())):
+    code, out, err = run_process("native-input", command, config["timeouts_seconds"]["native_input"],
+                                 lane_dir, lane_dir / "native-input.txt")
+    authority = out.strip()
+    if code != 0 or AUTHORITY_PATTERN.fullmatch(authority) is None:
+        raise ToolError(EXIT_NATIVE_INPUT_FAILED, "native-input failed (exit %d): %s" % (code, err.strip()[:400]))
+    for item in configs:
         item["publication_authority_id"] = authority
-        receipts.append(receipt)
     write_json(plan_path, plan)
     command = [paths["gate"], "check", "--root", cell, "--cell", "--native-analysis", plan_path,
-               "--out", lane_dir / "report.json", "--review-out", lane_dir / "review.json", "--quiet"]
-    for receipt in receipts:
-        command += ["--native-publication-receipt", receipt]
+               "--out", lane_dir / "report.json", "--review-out", lane_dir / "review.json", "--quiet",
+               "--native-publication-receipt", receipt]
     code, out, err = run_process("gate (native)", command, config["timeouts_seconds"]["gate"], lane_dir, lane_dir / "gate.txt")
     result = read_report(lane_dir / "report.json", out + err, code)
     result["plan_sha256"] = sha256_file(plan_path)
