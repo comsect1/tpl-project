@@ -3,6 +3,7 @@
 """native_gate.load_config: no toolchain member, one standard only, replaced members refused by name, publications optional."""
 import json
 import unittest
+from unittest import mock
 
 import maint_support as support
 
@@ -13,6 +14,23 @@ DISCOVERY = {"resource_dir": None, "required_major": "19", "clang_candidates": [
 
 
 class LaneConfigTest(unittest.TestCase):
+    def test_adopted_sdk_precedes_resource_in_closure_and_native_configuration(self):
+        cell = self.work.folder("include_order_cell")
+        resource = self.work.folder("include_order_resource")
+        sdk = self.work.folder("include_order_sdk")
+        entry = support.write(cell / "entry.c", "int value;\n")
+        config = dict(BASE, build=dict(BASE["build"]))
+        dependency_line = "entry.o: " + str(entry).replace(" ", "\\ ") + "\n"
+        with mock.patch.object(driver, "system_directories", return_value=[sdk]), \
+                mock.patch.object(driver, "run_process", return_value=(0, dependency_line, "")) as run:
+            result, _ = driver.configuration_for(config, "clang", resource, [cell], cell, entry, cell)
+        argv = run.call_args.args[1]
+        positions = [i for i, arg in enumerate(argv) if arg == "-isystem"]
+        self.assertEqual([str(argv[i + 1]) for i in positions], [str(sdk), str(resource)])
+        self.assertEqual(result["include_roots"],
+                         [driver.native_path(cell), driver.native_path(sdk), driver.native_path(resource)])
+        self.assertEqual(argv[argv.index("-I") + 1], str(cell))
+
     @classmethod
     def setUpClass(cls):
         cls.work = support.Run("native_gate_config")

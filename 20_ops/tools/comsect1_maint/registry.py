@@ -1274,6 +1274,29 @@ def object_name(key, suffix=".o"):
     return "o_%s%s" % (hashlib.sha256(key.encode("utf-8")).hexdigest()[:16], suffix)
 
 
+def coff_reference_symbols(objdump_text):
+    """Recognize MinGW reference slots from COFF COMDAT and relocation evidence.
+
+    A name prefix alone is insufficient: ordinary definitions still participate
+    in duplicate-owner checks. The slot must relocate to an undefined target.
+    """
+    if "file format pe-x86-64" not in objdump_text:
+        return set()
+    found = set()
+    for match in re.finditer(r"LINK_ONCE_DISCARD \(COMDAT (\.refptr\.([^\s()]+)) \d+\)", objdump_text):
+        symbol, target = match.groups()
+        section = ".rdata$" + symbol
+        relocation = re.search(r"RELOCATION RECORDS FOR \[" + re.escape(section)
+                               + r"\]:\s*OFFSET\s+TYPE\s+VALUE\s*"
+                               + r"0+\s+IMAGE_REL_AMD64_ADDR64\s+" + re.escape(target)
+                               + r"\s*(?:\n\s*\n|\Z)", objdump_text)
+        undefined = re.search(r"\(sec\s+0\).*\(scl\s+2\).*\s"
+                              + re.escape(target) + r"\s*$", objdump_text, re.MULTILINE)
+        if relocation and undefined:
+            found.add(symbol)
+    return found
+
+
 def external_symbols(nm_text):
     """The external-linkage symbols an object defines, from GNU nm output (`nm --defined-only`):
     every symbol whose type letter is upper case, except U (undefined)."""

@@ -824,7 +824,13 @@ def _compile_cached(cache, identity, command, object_path, source_path, env, run
 def _defined_symbols(cache, object_path, env, run_dir, what):
     text = cache.tool_output([NM_PATH, "--defined-only", object_path], object_path,
                              lambda argv: _run(argv, env, run_dir, what).stdout)
-    return registry.external_symbols(text)
+    symbols = registry.external_symbols(text)
+    if any(symbol.startswith(".refptr.") for symbol in symbols):
+        detail = cache.tool_output([OBJDUMP_PATH, "-x", object_path], object_path,
+                                   lambda argv: _run(argv, env, run_dir, what + " COFF").stdout)
+        references = registry.coff_reference_symbols(detail)
+        symbols = [symbol for symbol in symbols if symbol not in references]
+    return symbols
 
 
 def _cache_delta(before, after):

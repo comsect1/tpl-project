@@ -460,6 +460,20 @@ class RegistryTest(unittest.TestCase):
                      "Next step"):
             self.assertIn(text, str(caught.exception))
 
+    def test_coff_reference_slots_require_comdat_relocation_and_undefined_target(self):
+        listing = ("file format pe-x86-64\n"
+                   "LINK_ONCE_DISCARD (COMDAT .refptr.function 18)\n"
+                   "[20](sec 0)(fl 0x00)(ty 0)(scl 2) (nx 0) 0x0 function\n"
+                   "RELOCATION RECORDS FOR [.rdata$.refptr.function]:\n"
+                   "OFFSET TYPE VALUE\n00000000 IMAGE_REL_AMD64_ADDR64 function\n\n")
+        self.assertEqual(registry.coff_reference_symbols(listing), {".refptr.function"})
+        for old, new in (("pe-x86-64", "elf64-x86-64"), ("LINK_ONCE_DISCARD", "DATA"),
+                         ("(sec 0)", "(sec 1)"), ("ADDR64", "ADDR32"),
+                         ("ADDR64 function", "ADDR64 other")):
+            self.assertEqual(registry.coff_reference_symbols(listing.replace(old, new)), set())
+        with self.assertRaisesRegex(registry.RegistryError, "more than once"):
+            registry.require_unique_symbols({"a": [".refptr.function"], "b": [".refptr.function"]})
+
     def test_stems_symbols_and_cycles(self):
         with self.assertRaisesRegex(registry.RegistryError, "2 .c files"):
             registry.require_unique_stems([("a", "core/smo_x.c", None), ("b", "core/smo_x.c", None)])

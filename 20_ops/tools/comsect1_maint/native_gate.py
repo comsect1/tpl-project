@@ -566,8 +566,9 @@ def include_directories(config, cell):
 
 
 def system_directories(config):
-    """External SDK include roots (read only), searched after the clang resource directory, so
-    the freestanding headers resolve to the resource directory and the SDK headers to the SDK.
+    """Adopted SDK include roots, searched before the compiler resource fallback.
+    SDK wrappers may include_next the compiler's standard header; reversing this
+    order hides the SDK additions under freestanding compilation (for example fenv).
 
     A root lies outside this repository or inside a declared dependency checkout below
     10_pkg/deps/ (a Git submodule: the Foundation, an adopted header tree); no other folder of
@@ -616,8 +617,8 @@ def verify_standard(config, clang, run_dir):
 
 
 def header_closure(config, clang, resource_include, roots, entry, cwd):
-    command = [clang] + compile_flags(config, roots) + ["-M", "-nostdinc", "-isystem", resource_include]
-    for system_root in system_directories(config):
+    command = [clang] + compile_flags(config, roots) + ["-M", "-nostdinc"]
+    for system_root in system_directories(config) + [resource_include]:
         command += ["-isystem", str(system_root)]
     command.append(entry)
     code, out, err = run_process("clang -M", command, config["timeouts_seconds"]["clang"], cwd)
@@ -663,8 +664,9 @@ def configuration_for(config, clang, resource_include, roots, cell, entry, cwd):
         "plain_char": build["plain_char"],
         "forced_includes": [],
         "entry": native_path(entry),
-        "include_roots": [native_path(root) for root in roots] + [native_path(resource_include)]
-                         + [native_path(root) for root in system_directories(config)],
+        "include_roots": [native_path(root) for root in roots]
+                         + [native_path(root) for root in system_directories(config)]
+                         + [native_path(resource_include)],
         "definitions": dict(build["definitions"]),
         "preprocessing_epoch_seconds": build["preprocessing_epoch_seconds"],
         "governed_inputs": governed,
