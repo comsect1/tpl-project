@@ -14,6 +14,7 @@ class TemplatePinTests(unittest.TestCase):
     def test_template_pin_names_every_kind(self):
         record = reference.load_pin(reference.PIN_FILE)
         self.assertEqual(record["host_c"]["bundle"], "gcc_ucrt64_" + record["host_c"]["version"])
+        self.assertEqual(record["cross_c"]["bundle"], "llvm_resource_" + record["cross_c"]["version"])
         self.assertRegex(record["python"]["version"], r"^[0-9]+\.[0-9]+$")
         self.assertEqual(set(record["vendor"]), set(reference.VENDOR_KINDS))
 

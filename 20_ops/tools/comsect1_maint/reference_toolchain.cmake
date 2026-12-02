@@ -7,8 +7,8 @@
 #
 # Root: COMSECT1_REFERENCE_TOOLS when set (an absolute existing directory; a bad value is an error and never
 # falls through), else the nearest ancestor of the repository root holding 00_reference/tools/.
-# A bundle kind (native_c, host_c) is <root>/<bundle>/ with its provenance file; a vendor kind (iar_ewarm,
-# vectorcast, flutter) is the entry of <root>/vendor_installs.json. Nothing else is searched: no PATH, no
+# A bundle kind (native_c, cross_c, host_c) is <root>/<bundle>/ with its provenance file; a vendor kind
+# (iar_ewarm, vectorcast, flutter, arm_gnu) is the entry of <root>/vendor_installs.json. Nothing else is searched: no PATH, no
 # LLVM_HOME, no Android NDK, no vendor or per-product variable, no default install path. A version difference
 # is printed and recorded, never refused; a missing pin entry, root, bundle, registry entry or member is fatal.
 #
@@ -83,8 +83,8 @@ function(comsect1_reference_root out_root out_source)
 endfunction()
 
 function(_comsect1_reference_bundle_select kind out_dir out_version out_source)
-    if(NOT kind MATCHES "^(native_c|host_c)$")
-        message(FATAL_ERROR "Unknown reference bundle kind '${kind}' (bundle kinds: native_c, host_c).")
+    if(NOT kind MATCHES "^(native_c|cross_c|host_c)$")
+        message(FATAL_ERROR "Unknown reference bundle kind '${kind}' (bundle kinds: native_c, cross_c, host_c).")
     endif()
     _comsect1_reference_pin(_pin)
     string(JSON _bundle ERROR_VARIABLE _err_bundle GET "${_pin}" ${kind} bundle)
@@ -128,8 +128,8 @@ function(comsect1_reference_bundle_member kind member out_path)
 endfunction()
 
 function(_comsect1_reference_vendor_select kind out_entry out_path out_version out_registry)
-    if(NOT kind MATCHES "^(iar_ewarm|vectorcast|flutter)$")
-        message(FATAL_ERROR "Unknown vendor kind '${kind}' (vendor kinds: iar_ewarm, vectorcast, flutter).")
+    if(NOT kind MATCHES "^(iar_ewarm|vectorcast|flutter|arm_gnu)$")
+        message(FATAL_ERROR "Unknown vendor kind '${kind}' (vendor kinds: iar_ewarm, vectorcast, flutter, arm_gnu).")
     endif()
     _comsect1_reference_pin(_pin)
     string(JSON _pinned ERROR_VARIABLE _err_pin GET "${_pin}" vendor ${kind} version)

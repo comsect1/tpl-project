@@ -35,9 +35,10 @@ It has one entry per tool kind:
 | Entry | Kind | Members |
 | --- | --- | --- |
 | `native_c` | bundle: LLVM, from the official release archive | toolchain, version, bundle directory name, release tag, archive name and SHA-256, provenance file name and SHA-256 |
+| `cross_c` | bundle: LLVM for cross compilation to targets the `native_c` release lacks (RISC-V), from the official release archive | the same members as `native_c` |
 | `host_c` | bundle: the host GCC, from the signed packages of its distribution | toolchain, version, bundle directory name, distribution, package, provenance file name and SHA-256 |
 | `python` | expected interpreter | the expected `<major>.<minor>` only; no bundle |
-| `vendor.<kind>` (`iar_ewarm`, `vectorcast`, `flutter`) | registered vendor install | the required version only; the path comes from the machine registry (section 2) |
+| `vendor.<kind>` (`iar_ewarm`, `vectorcast`, `flutter`, `arm_gnu`) | registered vendor install | the required version only; the path comes from the machine registry (section 2) |
 
 It is template-owned and reaches a
 repository only through the maintainer-tools synchronization (the
@@ -57,12 +58,12 @@ The reference tools root is, in this order:
 
 A kind then resolves in one of two forms:
 
-- **Bundle** (`native_c`, `host_c`): `<root>/<bundle>/` with its
+- **Bundle** (`native_c`, `cross_c`, `host_c`): `<root>/<bundle>/` with its
   `provenance.json` (the recorded source, its digest and signature check, and
   the size and SHA-256 of every member). A bundle is relocatable and holds
   only what came from its recorded source; a new version is a new directory,
   never an in-place update.
-- **Registered vendor install** (`iar_ewarm`, `vectorcast`, `flutter`): the
+- **Registered vendor install** (`iar_ewarm`, `vectorcast`, `flutter`, `arm_gnu`): the
   entry `<kind>` of the machine-local registry `<root>/vendor_installs.json`
   (schema `comsect1.vendor_install_registry.v1`: `path`, `version`, named
   `members` relative to the path, and a `verify` command). Licensed or
@@ -70,11 +71,13 @@ A kind then resolves in one of two forms:
   machine-local and lives in no repository.
 
 The tools of a kind are fixed members of it: `clang`, `clang-format`,
-`clang-tidy`, `llvm-ar` and `libclang` are `native_c` members (`bin/<tool>.exe`)
-and come only from the official LLVM archive recorded in the bundle's
+`clang-tidy`, `llvm-ar` and `libclang` are `native_c` members (`bin/<tool>.exe`),
+`clang` and `llvm-ar` are `cross_c` members, and all of them come only from the
+official LLVM archive recorded in the bundle's
 provenance, never from an Android NDK or a Visual Studio copy; `gcc` and the
 binutils are `host_c` members; `icstat` (C-STAT) and `CSpyBat` are `iar_ewarm`
-members; `clicast` is a `vectorcast` member.
+members; `clicast` is a `vectorcast` member; `arm-none-eabi-gcc` and its archivers and
+system headers are `arm_gnu` members.
 
 Nothing else is searched: no `LLVM_HOME`, no Android NDK, no PATH, no
 `IAR_*`, `VECTORCAST_DIR` or per-product variable, no default install path in

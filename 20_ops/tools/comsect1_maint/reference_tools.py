@@ -19,9 +19,9 @@ A tool kind resolves in one of two forms and nothing else is searched (no
 `LLVM_HOME`, no Android NDK, no PATH, no vendor or per-product variable, no
 default install path):
 
-- a bundle kind (`native_c`, `host_c`) is the directory `<root>/<bundle>/`
-  holding the pinned provenance file;
-- a vendor kind (`iar_ewarm`, `vectorcast`, `flutter`) is the entry of the
+- a bundle kind (`native_c`, `cross_c`, `host_c`) is the directory
+  `<root>/<bundle>/` holding the pinned provenance file;
+- a vendor kind (`iar_ewarm`, `vectorcast`, `flutter`, `arm_gnu`) is the entry of the
   machine-local registry `<root>/vendor_installs.json`; the pin names only the
   required version.
 
@@ -52,11 +52,12 @@ TOOLCHAIN_KEYS = ("toolchain", "version", "bundle", "release_tag", "archive_name
                   "provenance", "provenance_sha256")
 BUNDLE_KEYS = {
     "native_c": TOOLCHAIN_KEYS,
+    "cross_c": TOOLCHAIN_KEYS,
     "host_c": ("toolchain", "version", "bundle", "distribution", "package", "provenance", "provenance_sha256"),
 }
 BUNDLE_DIGEST_KEYS = ("archive_sha256", "provenance_sha256")
-VENDOR_KINDS = ("iar_ewarm", "vectorcast", "flutter")
-OPTIONAL_PIN_KEYS = ("host_c", "python", "vendor")
+VENDOR_KINDS = ("iar_ewarm", "vectorcast", "flutter", "arm_gnu")
+OPTIONAL_PIN_KEYS = ("cross_c", "host_c", "python", "vendor")
 SHA256_PATTERN = re.compile(r"[0-9a-f]{64}")
 NAME_PATTERN = re.compile(r"[A-Za-z0-9_.+-]+")
 MINOR_PATTERN = re.compile(r"[0-9]+\.[0-9]+")

@@ -10,6 +10,16 @@
     "provenance": "provenance.json",
     "provenance_sha256": "4da82ad2cd41463fbf3238a8a0d4db3f27b9d5e782e1055bb8731f74cb282640"
   },
+  "cross_c": {
+    "toolchain": "llvm",
+    "version": "23.1.5",
+    "bundle": "llvm_resource_23.1.5",
+    "release_tag": "llvmorg-23.1.5",
+    "archive_name": "clang+llvm-23.1.5-x86_64-pc-windows-msvc.tar.xz",
+    "archive_sha256": "62fdada7f6fa2b73856486dfbbdba3d2c1882991621615bcb55c60207611c6d4",
+    "provenance": "provenance.json",
+    "provenance_sha256": "380810055d528ad9ddfaf3b0bff98eb1497afbbf002f11981349cbb11dc72ed7"
+  },
   "host_c": {
     "toolchain": "gcc",
     "version": "16.2.0",
@@ -31,6 +41,9 @@
     },
     "flutter": {
       "version": "3.47.9"
+    },
+    "arm_gnu": {
+      "version": "15.2.Rel1"
     }
   }
 }
