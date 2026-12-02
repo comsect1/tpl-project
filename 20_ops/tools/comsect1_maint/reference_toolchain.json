@@ -8,6 +8,29 @@
     "archive_name": "clang+llvm-19.1.4-x86_64-pc-windows-msvc.tar.xz",
     "archive_sha256": "5e965a1281c9df1fda8eddab3752ee6a3139e36ce469537f216cd938c498e6c3",
     "provenance": "provenance.json",
-    "provenance_sha256": "0c30cc3e103f4cf2c70f62aa48d45bacd6187581b5d122e5dfd28df37bbb5eb5"
+    "provenance_sha256": "4da82ad2cd41463fbf3238a8a0d4db3f27b9d5e782e1055bb8731f74cb282640"
+  },
+  "host_c": {
+    "toolchain": "gcc",
+    "version": "16.2.0",
+    "bundle": "gcc_ucrt64_16.2.0",
+    "distribution": "MSYS2 UCRT64",
+    "package": "mingw-w64-ucrt-x86_64-gcc-16.2.0-3",
+    "provenance": "provenance.json",
+    "provenance_sha256": "ba129e01b1098496a3635e3cc70001b76f46c41d3dca745b279f18d6d0f92d96"
+  },
+  "python": {
+    "version": "3.14"
+  },
+  "vendor": {
+    "iar_ewarm": {
+      "version": "9.70.4"
+    },
+    "vectorcast": {
+      "version": "26.2"
+    },
+    "flutter": {
+      "version": "3.47.9"
+    }
   }
 }

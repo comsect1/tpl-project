@@ -1,8 +1,10 @@
 # Reference Toolchain
 
-This is the common rule for where every repository finds the C toolchain
-inputs it does not build itself. Decided by recommendation on 2026-11-12,
-owner sign-off pending (Foundation decision log D19).
+This is the common rule for where every repository finds the tools it does
+not build itself: the C toolchains and the registered vendor installs.
+Decided by recommendation on 2026-11-12; extended to the host compiler, the
+vendor installs and Python, owner-approved on 2026-12-02 (Foundation decision
+log D19).
 
 ## Scope
 
@@ -27,9 +29,17 @@ A repository that builds no C is not bound by sections 2 to 5.
 
 ## 1. One pin
 
-`20_ops/tools/comsect1_maint/reference_toolchain.json` is the only pin record:
-toolchain, version, bundle directory name, release tag, archive name and
-SHA-256, provenance file name and SHA-256. It is template-owned and reaches a
+`20_ops/tools/comsect1_maint/reference_toolchain.json` is the only pin record.
+It has one entry per tool kind:
+
+| Entry | Kind | Members |
+| --- | --- | --- |
+| `native_c` | bundle: LLVM, from the official release archive | toolchain, version, bundle directory name, release tag, archive name and SHA-256, provenance file name and SHA-256 |
+| `host_c` | bundle: the host GCC, from the signed packages of its distribution | toolchain, version, bundle directory name, distribution, package, provenance file name and SHA-256 |
+| `python` | expected interpreter | the expected `<major>.<minor>` only; no bundle |
+| `vendor.<kind>` (`iar_ewarm`, `vectorcast`, `flutter`) | registered vendor install | the required version only; the path comes from the machine registry (section 2) |
+
+It is template-owned and reaches a
 repository only through the maintainer-tools synchronization (the
 template's `sync.py --from <template> --to <repository>`,
 [instruction layers](./instruction-layers.md)); a repository never edits or
@@ -45,19 +55,58 @@ The reference tools root is, in this order:
 2. Otherwise the nearest ancestor of the repository root that holds
    `00_reference/tools/`, at any checkout depth.
 
-The bundle is `<root>/<bundle>/` with its `provenance.json`
-(`native_c_toolchain_inputs`: official release, archive SHA-256 and the size
-and SHA-256 of every member). Nothing else is searched: no `LLVM_HOME`, no
-Android NDK, no PATH, no per-product variable. A missing bundle fails closed
-with the pinned archive name and digest and a next step.
+A kind then resolves in one of two forms:
 
-## 3. Digests are records
+- **Bundle** (`native_c`, `host_c`): `<root>/<bundle>/` with its
+  `provenance.json` (the recorded source, its digest and signature check, and
+  the size and SHA-256 of every member). A bundle is relocatable and holds
+  only what came from its recorded source; a new version is a new directory,
+  never an in-place update.
+- **Registered vendor install** (`iar_ewarm`, `vectorcast`, `flutter`): the
+  entry `<kind>` of the machine-local registry `<root>/vendor_installs.json`
+  (schema `comsect1.vendor_install_registry.v1`: `path`, `version`, named
+  `members` relative to the path, and a `verify` command). Licensed or
+  self-updating installs stay where their installer put them; the registry is
+  machine-local and lives in no repository.
+
+The tools of a kind are fixed members of it: `clang`, `clang-format`,
+`clang-tidy`, `llvm-ar` and `libclang` are `native_c` members (`bin/<tool>.exe`)
+and come only from the official LLVM archive recorded in the bundle's
+provenance, never from an Android NDK or a Visual Studio copy; `gcc` and the
+binutils are `host_c` members; `icstat` (C-STAT) and `CSpyBat` are `iar_ewarm`
+members; `clicast` is a `vectorcast` member.
+
+Nothing else is searched: no `LLVM_HOME`, no Android NDK, no PATH, no
+`IAR_*`, `VECTORCAST_DIR` or per-product variable, no default install path in
+code. Variables a vendor tool reads itself (for example `IAR_EWARM_PATH` for
+the IAR IDE) may stay set; a repository never reads them. A missing bundle,
+registry entry or member fails closed with what was pinned and a next step.
+
+One implementation per language, synchronized with the pin and never copied
+by hand:
+
+- Python: `comsect1_maint/reference_tools.py` (`bundle_toolchain`,
+  `host_c_toolchain`, `vendor_install`, `python_interpreter`), and its command
+  form `python -I -B 20_ops/tools/comsect1_maint/reference_tools.py <kind>`,
+  which prints the resolution record as JSON for any other script;
+- CMake: `comsect1_maint/reference_toolchain.cmake`
+  (`comsect1_reference_bundle`, `comsect1_reference_bundle_member`,
+  `comsect1_reference_vendor`, `comsect1_reference_vendor_member`), included
+  by a toolchain file or a `cmake -P` script from the repository's own
+  `20_ops/tools/comsect1_maint/`.
+
+## 3. Digests and versions are records
 
 The native Gate records the pin, the root and how it was found, and the
 manifest, member and semantic runtime digests with every difference
 (`native_toolchain` in `summary.json`). A difference is printed and recorded,
 never refused ([consumed dependencies](./consumed-dependencies.md) section 3).
-Content is verified once, when a bundle is built from the official archive.
+Content is verified once, when a bundle is built from its recorded source.
+A registered vendor version that differs from the pinned one, and a Python
+interpreter whose minor version differs from `python.version`, are printed
+and recorded in the same way. Every resolution records kind, version, path
+and how the root was found (`COMSECT1_REFERENCE_RECORD` in CMake, the
+returned record in Python).
 
 ## 4. One C standard
 
