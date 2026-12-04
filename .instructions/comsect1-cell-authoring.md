@@ -115,7 +115,12 @@ or derived relation.
   derive-driven wire translation, mutable state, orchestration, and policy do
   not belong in `contract/`.
 - `xpt_` is exclusively outward-facing. A Cell's own Core and capabilities do
-  not call its membrane as an internal acquisition path.
+  not call its membrane as an internal acquisition path. A public function is
+  defined in a `membrane/` artifact or in the declared composition artifact
+  `core/<product>_<cell>.c`, which includes its own membrane header
+  `membrane/xpt_<product>_<cell>.h` to define it;
+  in both homes its calls target `smo_` owners directly, and only
+  `membrane/xpt_*.h` declares it.
 - `cfg_` and `dat_` are governed material, not disguised SEMANTIC_OWNER owners.
 - `csr_`, `csf_`, `csp_`, `chf_`, and `cbf_` are classifications, not roles.
   They do not form a promotion ladder or imply allowed dependency directions.
@@ -123,16 +128,18 @@ or derived relation.
   shared state through `csr_`, shared shapes through `pvo_`, explicit
   composition through a Core composition table, and an independently justified
   mechanism through a capability. A forwarding wrapper is not a seam.
-- Another Cell is consumed only through its `xpt_` membrane surface. The
+- Another Cell is consumed only through its `xpt_` membrane surface; its
+  passive `contract/pvo_*` vocabulary is reached through that membrane's
+  includes or the contract headers its SDK ships, never through `core/` or
+  `capability/`. The
   implementer of this Cell's build-time required operations, whether the
   build integration or another Cell such as a platform Cell, includes the
   specific `contract/pvo_*` header that declares them from the artifact that
   defines them, keeps their spelling, and declares none of them in its own
   membrane; that include binds the Cell and is not consumption of it.
-- A membrane header never includes a `core/` or `capability/` header and
-  never includes a contract header that declares required operations. It
-  includes a passive contract header only where a declaration it publishes
-  names a type or constant that header declares.
+- A membrane header never includes a `core/` or `capability/` header. It may
+  include the Cell's own `contract/` headers, the Cell's passive
+  bidirectional vocabulary.
 
 ## Required decision procedure
 
