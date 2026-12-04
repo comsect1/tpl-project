@@ -118,16 +118,24 @@ or derived relation.
   not call its membrane as an internal acquisition path. A public function is
   defined in a `membrane/` artifact or in the declared composition artifact
   `core/<product>_<cell>.c`, which includes its own membrane header
-  `membrane/xpt_<product>_<cell>.h` to define it;
-  in both homes its calls target `smo_` owners directly, and only
-  `membrane/xpt_*.h` declares it.
+  `membrane/xpt_<product>_<cell>.h` to define it. A membrane definition
+  calls `smo_` owners directly; a root definition calls `smo_` owners,
+  Cell-wide capability, or the Cell's own contract-declared required
+  operations. Only `membrane/xpt_*.h` declares it.
 - `cfg_` and `dat_` are governed material, not disguised SEMANTIC_OWNER owners.
 - `csr_`, `csf_`, `csp_`, `chf_`, and `cbf_` are classifications, not roles.
   They do not form a promotion ladder or imply allowed dependency directions.
 - A cross-feature interaction uses a role-less seam selected by meaning:
   shared state through `csr_`, shared shapes through `pvo_`, explicit
-  composition through a Core composition table, and an independently justified
-  mechanism through a capability. A forwarding wrapper is not a seam.
+  composition through the root composition artifact
+  `core/<product>_<cell>.c`, and an independently justified mechanism through
+  a capability. A forwarding wrapper is not a seam.
+- The root composition artifact is one `.c` file with an optional same-stem
+  header, never split. It calls features; no `core/<feature>/` or
+  `capability/` artifact calls, declares, or includes it. A feature that
+  needs another feature's result receives it from the root, which sequences
+  both owners and passes the value, or through `csr_`, `pvo_`, or a Cell-wide
+  `csf_`/`csp_` facility.
 - Another Cell is consumed only through its `xpt_` membrane surface; its
   passive `contract/pvo_*` vocabulary is reached through that membrane's
   includes or the contract headers its SDK ships, never through `core/` or
