@@ -124,9 +124,11 @@ or derived relation.
   composition through a Core composition table, and an independently justified
   mechanism through a capability. A forwarding wrapper is not a seam.
 - Another Cell is consumed only through its `xpt_` membrane surface. The
-  environment that implements this Cell's build-time required operations
-  includes the specific `contract/pvo_*` header that declares them; that
-  include binds the Cell and is not consumption of it.
+  implementer of this Cell's build-time required operations, whether the
+  build integration or another Cell such as a platform Cell, includes the
+  specific `contract/pvo_*` header that declares them from the artifact that
+  defines them, keeps their spelling, and declares none of them in its own
+  membrane; that include binds the Cell and is not consumption of it.
 - A membrane header never includes a `core/` or `capability/` header and
   never includes a contract header that declares required operations. It
   includes a passive contract header only where a declaration it publishes
