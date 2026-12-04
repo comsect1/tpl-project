@@ -123,6 +123,9 @@ or derived relation.
   Cell-wide capability, or the Cell's own contract-declared required
   operations. Only `membrane/xpt_*.h` declares it.
 - `cfg_` and `dat_` are governed material, not disguised SEMANTIC_OWNER owners.
+  They are passive: they call and reference no `smo_`, `rmp_`, or `efx_`
+  artifact. A table of role handlers is composition and belongs to the root,
+  which calls the owners directly.
 - `csr_`, `csf_`, `csp_`, `chf_`, and `cbf_` are classifications, not roles.
   They do not form a promotion ladder or imply allowed dependency directions.
 - A cross-feature interaction uses a role-less seam selected by meaning:
