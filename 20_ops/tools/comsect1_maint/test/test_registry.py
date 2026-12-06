@@ -208,6 +208,33 @@ class RegistryTest(unittest.TestCase):
         self.assertIn("DCB_KERNEL is unset", str(caught.exception))
         self.assertIn("Next step", str(caught.exception))
 
+    def test_external_checkout_defaults_to_its_declared_submodule(self):
+        root = self.work.folder("external_declared")
+        support.c_cell(root, "freertos", "dcb")
+        support.write(root / "10_pkg" / "test" / "config" / "x.h", "/* config */\n")
+        declared = "10_pkg/deps/kernel"
+        (root / "10_pkg" / "deps" / "kernel" / "include").mkdir(parents=True)
+        override = self.work.folder("external_declared_override")
+        (override / "include").mkdir()
+        section = {"environment": "DCB_KERNEL", "commit": "0" * 40, "include_roots": ["include"],
+                   "core_include_roots": {"cortex-m4": []}, "gate_core": "cortex-m4",
+                   "config_roots": ["10_pkg/test/config"], "deps_path": declared}
+        cells = {"freertos": support.c_entry("freertos", ("arm",), external_headers=section)}
+        cell = registry.load_registry(support.product(root, "dcb", cells))["cells"]["freertos"]
+        with mock.patch.dict(os.environ, {"DCB_KERNEL": ""}):
+            with self.assertRaisesRegex(registry.RegistryError, "lists no submodule"):
+                cell.external_roots("cortex-m4")
+        support.write(root / ".gitmodules", '[submodule "kernel"]\n\tpath = %s\n\turl = x\n' % declared)
+        with mock.patch.dict(os.environ, {"DCB_KERNEL": ""}):
+            roots, _ = cell.external_roots("cortex-m4")
+        self.assertEqual(roots, [os.path.join(os.path.realpath(str(root / "10_pkg" / "deps" / "kernel")), "include")])
+        with mock.patch.dict(os.environ, {"DCB_KERNEL": str(override)}):
+            roots, _ = cell.external_roots("cortex-m4")
+        self.assertEqual(roots, [os.path.join(os.path.realpath(str(override)), "include")])
+        section["deps_path"] = "../kernel"
+        with self.assertRaisesRegex(registry.RegistryError, "external_headers.deps_path"):
+            registry.load_registry(support.product(root, "dcb", cells))
+
     DECLARED = "10_pkg/deps/fnd-platform-architecture"
     VARIABLE = "DCB_FND_SDK_STANDARD_ROOT"
     REPOSITORY = "https://example.invalid/fnd-platform-architecture.git"

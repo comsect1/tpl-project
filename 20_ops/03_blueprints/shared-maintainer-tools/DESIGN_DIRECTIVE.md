@@ -975,10 +975,12 @@ checkout inside the repository, so a product had to store a machine path.
   Foundation and `external_headers`): no link or reparse component on its
   path; inside the repository it lies below `10_pkg/deps/`, which holds no
   Cell of the consumer. The former refusal of an in-repository checkout is
-  replaced by that rule. `external_headers` keeps environment-only
-  resolution: the registry entry names the variable and stores no path, so
-  it needs no declared path field; its checkout may now be a submodule below
-  `10_pkg/deps/`.
+  replaced by that rule. `external_headers` resolves like the Foundation:
+  the registry entry names the variable (an override) and may declare
+  `deps_path`, the submodule path that `.gitmodules` lists below
+  `10_pkg/deps/`, read when the variable is unset or empty
+  (`registry.dependency_checkout`); without `deps_path` the variable is the
+  only source.
 - The native Gate admits a system include root inside the repository only
   below `10_pkg/deps/` (`native_gate.system_directories`). The Foundation and
   an adopted header tree stay system roots, the same `-isystem` search the

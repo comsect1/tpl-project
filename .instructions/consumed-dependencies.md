@@ -49,8 +49,10 @@ own Git work tree (a clone, or a submodule with its `.git` file); otherwise
 the record carries a note instead. The tools record `fnd_sdk_standard` (root,
 source `environment` or `deps_path`, `pinned_commit`, observed `head`,
 `dirty`, `note`, `matches_pin`) in `build_record.json` and the cross-build
-`summary.json`; an `external_headers` checkout, found only through its
-environment variable, is recorded the same way per result. The native Gate
+`summary.json`; an `external_headers` checkout, found at its environment
+variable (an override) or else its optional `deps_path` (a submodule path that
+`.gitmodules` declares below `10_pkg/deps/`), is recorded the same way per
+result. The native Gate
 records the actual Gate binary digests beside the recorded `expected_sha256`
 (`tool_sha256_differs`) and the toolchain manifest, member and semantic
 runtime digests with every difference (`native_toolchain`).

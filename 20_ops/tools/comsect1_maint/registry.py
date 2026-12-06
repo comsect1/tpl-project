@@ -32,8 +32,9 @@ A consumed checkout (the Foundation of `host_build.standard_pin`, an adopted
 metadata. The Foundation is found at the pin's `root_variable` (an override) or
 else its `deps_path`, the path of the Git submodule that `.gitmodules` declares
 below `10_pkg/deps/`; the pin holds no machine path outside the repository. An
-`external_headers` checkout is found only through its environment variable. A
-consumed checkout inside the repository lies below `10_pkg/deps/`, and no
+`external_headers` checkout is found at its environment variable (an override)
+or else its optional `deps_path`, a submodule path that `.gitmodules` declares
+below `10_pkg/deps/`. A consumed checkout inside the repository lies below `10_pkg/deps/`, and no
 consumed checkout path holds a link or reparse component. The tools resolve the
 checkout, read its HEAD and dirty state when it is its own Git work tree, record
 them beside the pinned commit (`standard_checkout`, `Cell.external_checkout`)
@@ -134,12 +135,14 @@ PROVIDER_CATEGORY = "provider"
 # budget: the cross-build size budget of every cross core, in bytes of the Cell's own objects.
 BUDGET_KEYS = {"text", "data", "bss"}
 # external_headers of a Cell that adopts an external header tree (a firmware kernel), read only, a
-# declared dependency reached only through its environment variable (outside this repository, or a
-# submodule below 10_pkg/deps/): the variable naming the checkout, the commit it was pinned at
+# declared dependency reached through its environment variable (an override: outside this repository,
+# or a submodule below 10_pkg/deps/) or else its optional deps_path (the submodule path .gitmodules
+# declares below 10_pkg/deps/): the variable naming the checkout, the commit it was pinned at
 # (recorded metadata, never a lock), the include roots of every core and of the Gate's core, and
 # repository folders of build inputs (a kernel configuration).
 EXTERNAL_HEADER_KEYS = {"environment", "commit", "include_roots", "core_include_roots", "gate_core",
                         "config_roots"}
+EXTERNAL_HEADER_OPTIONAL_KEYS = {"deps_path"}
 COMMIT_PATTERN = re.compile(r"[0-9a-f]{40}")
 TARGET_KEYS = {"windows": {"gate"}, "arm": {"gate", "cross_cores"}}
 GATE_KEYS = {"target", "plain_char"}
@@ -416,7 +419,16 @@ class Cell:
     def _check_external_headers(self, cores):
         section = self.external_headers
         prefix = self.settings.environment_prefix
-        _keys(section, EXTERNAL_HEADER_KEYS, "Cell %s external_headers" % self.name)
+        what = "Cell %s external_headers" % self.name
+        _require(isinstance(section, dict), "%s must be an object" % what)
+        _require(EXTERNAL_HEADER_KEYS <= set(section) <= EXTERNAL_HEADER_KEYS | EXTERNAL_HEADER_OPTIONAL_KEYS,
+                 "%s must hold exactly %s, optionally %s, found %s"
+                 % (what, sorted(EXTERNAL_HEADER_KEYS), sorted(EXTERNAL_HEADER_OPTIONAL_KEYS), sorted(section)))
+        if DEPS_PATH_KEY in section:
+            defect = _deps_path_defect(section[DEPS_PATH_KEY])
+            _require(defect is None, "Cell %s: external_headers.%s %r is invalid: %s. Next step: name the submodule "
+                     "folder of the header tree below %s/." % (self.name, DEPS_PATH_KEY, section[DEPS_PATH_KEY],
+                                                              defect, "/".join(DEPS_FOLDER)))
         _require(isinstance(section["environment"], str)
                  and re.fullmatch(r"%s_[A-Z][A-Z0-9_]{0,62}" % prefix, section["environment"]),
                  "Cell %s: external_headers.environment must be a %s_* variable name" % (self.name, prefix))
@@ -442,9 +454,11 @@ class Cell:
     def external_roots(self, core):
         """(absolute include roots of the external checkout for the core, absolute config roots).
 
-        The checkout is read only from the named environment variable: a folder outside this
-        repository or a dependency submodule below 10_pkg/deps/ (dependency_checkout_root). Its commit
-        and dirty state are recorded (external_checkout), never required."""
+        The checkout is the named environment variable when it is set and not empty (an override: a
+        folder outside this repository or a dependency submodule below 10_pkg/deps/,
+        dependency_checkout_root), else the declared submodule deps_path when the Cell names one
+        (dependency_checkout). Its commit and dirty state are recorded (external_checkout), never
+        required."""
         section = self.external_headers
         if section is None:
             return [], []
@@ -469,15 +483,19 @@ class Cell:
     def _external_checkout_root(self):
         variable = self.external_headers["environment"]
         checkout = os.environ.get(variable)
+        declared = self.external_headers.get(DEPS_PATH_KEY)
+        if not checkout and declared is not None:
+            return dependency_checkout(declared, self.settings, self.name)
         details = {"environment": variable, "value": checkout, "pinned_commit": self.external_headers["commit"]}
         if not checkout or not os.path.isdir(checkout):
             raise RegistryError(
                 "Cell %s: the checkout of its external headers is not found: %s is %s (pinned commit %s, "
                 "recorded metadata). Next step: set %s to a checkout of that header tree that holds %s (a "
-                "dependency submodule below %s/ or a folder outside this repository)."
+                "dependency submodule below %s/ or a folder outside this repository), or declare that submodule "
+                "as external_headers.%s."
                 % (self.name, variable, "unset" if not checkout else "%s, not a directory" % checkout,
                    self.external_headers["commit"], variable, ", ".join(self.external_headers["include_roots"]),
-                   "/".join(DEPS_FOLDER)),
+                   "/".join(DEPS_FOLDER), DEPS_PATH_KEY),
                 details)
         return dependency_checkout_root(checkout, self.settings.repo_root,
                                         "Cell %s: the external header checkout" % self.name,
