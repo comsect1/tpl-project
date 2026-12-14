@@ -50,7 +50,7 @@
   "instructions": {
     ".instructions/README.md": "7e33d65611940aa955bcc29081e519e66d52e47466f6f159051baac35d805912",
     ".instructions/artifact-placement.md": "577f62c9157b90bae3cfecacec5eddd5c65a86cf7993ea2ad9fcc3d7e11f871c",
-    ".instructions/build-optimization.md": "2bdc60fd288cf55ac88ba4aecb2bf713a85402d4310c03c81e3d4e02729d56f5",
+    ".instructions/build-optimization.md": "c6c0e15c7d980de18ae5831037fabe8164d8cc871c06380b0826d1a454381482",
     ".instructions/comsect1-cell-authoring.md": "7116b3c297a7452af16e706b9e805c3e32ce2e90c58c0c25f378150c7a1d9be2",
     ".instructions/consumed-dependencies.md": "0ad294ddabb03f9fb1040a2e03f859012c20de1069d05c87dc9213e26060a8da",
     ".instructions/development-feedback-and-release-evidence.md": "b017816481c4ab083363870d9c4c5c0c04810848a818d0d3b78e6ba851524f9e",
