@@ -4,6 +4,25 @@ These instructions explain the concrete scaffold already present in this
 repository. They do not substitute for the folder tree and do not constitute
 Comsect1 Specification law.
 
+## Reading order
+
+Read these documents in this order before changing the repository:
+
+1. `README.md` at the repository root: what the repository is, where it sits,
+   and its document map.
+2. `ARCHITECTURE.md` at the repository root: the structure and the reasons
+   for it.
+3. `20_ops/guides/BUILD.md`: every build, test, and tool command line and the
+   build option table.
+4. [`local/README.md`](./local/README.md): the repository-specific
+   instructions and their reading order.
+5. The instruction index below.
+
+[Artifact placement](./artifact-placement.md) states what each of these
+documents owns; no other document repeats it.
+
+## Instruction index
+
 - [artifact-placement.md](./artifact-placement.md): authored, process, evidence, and issued-package paths, and the one owning document of each fact (`README.md`, `ARCHITECTURE.md`, `20_ops/guides/BUILD.md`, `.instructions/local/`)
 - [lifecycle-and-traceability.md](./lifecycle-and-traceability.md): continuous development and V&V flow; currency rules of design documents, work orders, verification outputs, and reference material
 - [development-feedback-and-release-evidence.md](./development-feedback-and-release-evidence.md): fast feedback, release-only evidence, and disposable cache boundary

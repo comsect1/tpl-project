@@ -11,18 +11,8 @@
 
 ## Reading order
 
-Read these documents in this order before changing the repository:
-
-1. [`README.md`](./README.md): what the repository is, where it sits, and its
-   document map.
-2. `ARCHITECTURE.md`: the structure and the reasons for it.
-3. `20_ops/guides/BUILD.md`: every build, test, and tool command line and the
-   build option table.
-4. [`.instructions/local/README.md`](./.instructions/local/README.md): the
-   repository-specific instructions and their reading order.
-
-[Artifact placement](./.instructions/artifact-placement.md) states what each of
-these documents owns; no other document repeats it.
+Follow the reading order of the [instruction index](./.instructions/README.md)
+before changing the repository.
 
 ## Cell authoring baseline
 
