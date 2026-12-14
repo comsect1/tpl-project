@@ -17,17 +17,26 @@ verification record and live under `04_verification/records/`.
 The process record describes the current state. Age alone is no reason to keep
 a document.
 
-- Each topic has one current document. Fold a revision, review round, or
-  design/directive pair into it instead of adding a sibling file.
-- A work package leaves `03_work/` when it closes: move its lasting result into
-  the specification or the verification record it changed, then remove it.
-- Keep customer, vendor, and other third-party originals unaltered under
-  `01_inputs/raw/`, including unformatted ones. Do not mix authored notes into
-  that directory.
-- Move superseded material to `20_ops/ref/` only when a later reader needs it
-  to understand a decision or a measurement. Quarantine the rest in
-  `99_trash/`: outdated, incomplete, or abandoned documents, hand-off and
-  status logs, and descriptions of code that no longer exists.
+- **Design documents**: each field has one living design document under
+  `02_specs/sdd/`, updated in place. Its file name is the stable field name in
+  `snake_case`, without a date, version, round, or iteration word (`_v2`,
+  `_r3`, `_final`, `proposal`, `directive`, `reassessment`). Superseded content
+  is removed from the document, not kept beside the new text, and the
+  repository holds no archive folder of old internal documents.
+- **Work orders**: `03_work/` holds only open work orders, each named
+  `YYYYMMDD_<topic>.md` after its issue date. A work order is closed when its
+  deliverables exist in the tree, and is then removed: the result lives in the
+  code and in the latest verification output.
+- **Verification outputs**: only the most recent output of each lane or subject
+  is kept. A plan or definition that a tool loads is not an output.
+- **Reference material**: `20_ops/ref/` holds only material with reference
+  value that no other document states.
+- **Customer raw inputs**: customer, vendor, and other third-party originals
+  under `01_inputs/raw/` are never modified, unformatted ones included. Do not
+  mix authored notes into that directory.
+- **Removal**: removed material moves to the Git-ignored
+  `99_trash/<cleanup-id>/` of the repository, by the procedure of
+  [temporary output and cleanup](./temporary-output-and-cleanup.md).
 
 Keep plans, working evidence, findings, dispositions, and readiness preparation
 together in `20_ops/`. Keep executable test source in `10_pkg/`, raw runs in

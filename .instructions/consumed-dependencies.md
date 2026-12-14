@@ -109,6 +109,11 @@ An override may point outside the repository or at a checkout below
 a Cell inside it is not a Cell of the consumer. Dated run records and issued
 evidence state what was run and are not rewritten when a location changes.
 
+A document refers to a file or folder inside another repository only by the
+path of this repository's own submodule of it. Where this repository holds no
+such submodule, the document names the other repository and states the fact,
+without a path inside it.
+
 The `url` that `.gitmodules` records for a submodule is the canonical remote
 URL that the hosting service publishes for the dependency, for example
 `git@<host>:<owner>/<repo>.git`, so that every workstation resolves the same

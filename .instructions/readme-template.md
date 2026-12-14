@@ -53,17 +53,27 @@ screens).
    corpus with `.swidtag`, `.elf`/`.hex`/`.bin` image, or `.gitmodules` index),
    and target triple / MCU ISA. No raw exhaustive test logs or temporary paths.
 6. `## 4. Consumer Integration & Usage`
-   Provide concrete, copy-pasteable instructions showing **how a consumer
-   acquires, configures, binds, and runs the deliverable** (see Kind Binding
-   Matrix below). Explicitly state required consumer-supplied inputs (compile-time
-   config header `cmp_*_config.h`, `CMP_*_CONFIG_DIR`, `pvo_*` injected port
-   struct, caller-allocated instance/arena buffer, SDK `mount-package`, or
-   recursive submodule clone).
+   Show **how a consumer acquires, configures, binds, and runs the
+   deliverable** (see Kind Binding Matrix below) with exactly three elements
+   and nothing else:
+   - a prerequisite table: tools and required consumer-supplied inputs
+     (compile-time config header `cmp_*_config.h`, `CMP_*_CONFIG_DIR`, `pvo_*`
+     injected port struct, caller-allocated instance/arena buffer, SDK
+     `mount-package`, or recursive submodule clone);
+   - one default configure-and-build command pair (for a kind without a build,
+     the one default acquisition command);
+   - the option table: each option a consumer sets, by name and purpose.
+   Every other command line, and the values, default, and effect of each
+   option, live in the build guide `20_ops/guides/BUILD.md`; link to it.
 7. `## 5. Verification & Documentation`
-   State reproducible out-of-source verification commands (`comsect1-gate`,
-   `gate.py`, `build.py`, CMake/IAR/C-SPY, the repository's own
-   `20_ops/tools/` verification drivers, `text_format.py`) and relative Markdown links to existing repository
-   documents (`10_pkg/doc/`, `20_ops/04_verification/`, `README` indexes).
+   Hold two tables and no command lines:
+   - a document map with the columns `If you need` and `Read`, of relative
+     Markdown links to existing repository documents (`ARCHITECTURE.md`,
+     `20_ops/guides/BUILD.md`, `.instructions/local/README.md`,
+     `20_ops/04_verification/`);
+   - the verification lane table: each lane by name with a one-line purpose.
+   The commands and the expected result of every lane live in
+   `20_ops/guides/BUILD.md`; the README links to them.
 8. `## 6. License`
    State the exact SPDX license expression the downstream owner declared
    ([licensing policy](./licensing-policy.md), adoption requirement 2; for
@@ -90,12 +100,16 @@ screens).
 
 - Every claim, header name, target name, config macro, and file path MUST be
   verified directly against files currently present in the repository.
+- One owner per fact ([artifact placement](./artifact-placement.md), document
+  ownership): the README does not repeat the architecture description of
+  `ARCHITECTURE.md` or the command lines of `20_ops/guides/BUILD.md`.
 - No internal chatter: no session logs, no machine-local paths (`F:/...`,
   `C:/Users/...`), no commit hashes, no AI workflow notes.
 - Relative Markdown links only (`./path/to/file`), verified to resolve inside the
   repository.
 - Encoded in UTF-8 without BOM with LF (`\n`) line endings, verified by
-  `text_format.py` (or `.instructions/text-format.ps1` in umbrellas).
+  `20_ops/tools/text_format.py` (an umbrella repository uses the checker of
+  its own template).
 
 This file is a common instruction synchronized from the template SSOT. A
 repository needing a local extension records it in `.instructions/local/`

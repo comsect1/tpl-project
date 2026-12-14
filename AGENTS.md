@@ -9,6 +9,21 @@
 - Never infer a Cell from `10_pkg/`, a folder name, or repository membership; only
   a local `comsect1.json` establishes Cell identity.
 
+## Reading order
+
+Read these documents in this order before changing the repository:
+
+1. [`README.md`](./README.md): what the repository is, where it sits, and its
+   document map.
+2. `ARCHITECTURE.md`: the structure and the reasons for it.
+3. `20_ops/guides/BUILD.md`: every build, test, and tool command line and the
+   build option table.
+4. [`.instructions/local/README.md`](./.instructions/local/README.md): the
+   repository-specific instructions and their reading order.
+
+[Artifact placement](./.instructions/artifact-placement.md) states what each of
+these documents owns; no other document repeats it.
+
 ## Cell authoring baseline
 
 - [Cell authoring model](./.instructions/comsect1-cell-authoring.md) is the
@@ -29,7 +44,7 @@
   ([consumed dependencies](./.instructions/consumed-dependencies.md) section 6).
 - `20_ops/01_inputs/` through `20_ops/05_release/` own one continuous input,
   specification, work, verification, and release process; `20_ops/ref/` holds
-  superseded material that still has reference value.
+  only material with reference value that no other document states.
 - `30_cert/01_verification/` through `30_cert/04_release/` contain only explicitly
   issued, immutable final packages.
 - `90_temps/` is the only disposable generation root. `99_trash/` is the only

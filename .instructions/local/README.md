@@ -15,4 +15,14 @@ directory. Conflicts with a new common instruction require explicit review.
 
 ## Local instructions
 
-- None in the template.
+This file states the reading order of the local instructions. Every repository
+holds at least these two ([artifact placement](../artifact-placement.md),
+document ownership):
+
+- `repository-guidance.md`: what the repository is, the owner's rulings, the
+  build and output rules, and the list of actions never taken.
+- `verification.md`: the verification lanes with their expected results, and
+  which lanes close which kind of change.
+
+Command lines live in `20_ops/guides/BUILD.md`; the local instructions link to
+it. The template holds neither file: the adopting repository writes them.

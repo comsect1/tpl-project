@@ -12,7 +12,10 @@ Complete this checklist in the template-derived repository's first change:
    durable kind classification and record why that classification applies.
 5. Declare project ownership, purpose, package boundaries, and durable
    project-specific guidance in `.instructions/local/`; index every local file
-   from `.instructions/local/README.md`.
+   from `.instructions/local/README.md`. Write the owning documents of
+   [artifact placement](./artifact-placement.md) (document ownership): root
+   `ARCHITECTURE.md`, `20_ops/guides/BUILD.md`, and
+   `.instructions/local/repository-guidance.md` and `verification.md`.
 6. Add language and tool output bindings to the `kind` or `local` layer that
    owns them. Bind the common development-feedback policy to the language's
    quickest feedback operation, affected-unit selection, reusable development

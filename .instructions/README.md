@@ -4,11 +4,11 @@ These instructions explain the concrete scaffold already present in this
 repository. They do not substitute for the folder tree and do not constitute
 Comsect1 Specification law.
 
-- `artifact-placement.md`: authored, process, evidence, and issued-package paths
-- `lifecycle-and-traceability.md`: continuous development and V&V flow
+- [artifact-placement.md](./artifact-placement.md): authored, process, evidence, and issued-package paths, and the one owning document of each fact (`README.md`, `ARCHITECTURE.md`, `20_ops/guides/BUILD.md`, `.instructions/local/`)
+- [lifecycle-and-traceability.md](./lifecycle-and-traceability.md): continuous development and V&V flow; currency rules of design documents, work orders, verification outputs, and reference material
 - [development-feedback-and-release-evidence.md](./development-feedback-and-release-evidence.md): fast feedback, release-only evidence, and disposable cache boundary
 - [build-optimization.md](./build-optimization.md): measured build speed, the shared object cache, parallel compilation, determinism and flag rules of the C build tools
-- [consumed-dependencies.md](./consumed-dependencies.md): no consumer locks; pins and digests are recorded metadata; floors and interface negotiation only
+- [consumed-dependencies.md](./consumed-dependencies.md): no consumer locks; pins and digests are recorded metadata; floors and interface negotiation only; references to another repository
 - [reference-toolchain.md](./reference-toolchain.md): the one synchronized toolchain pin, the one reference tools location rule, and ISO/IEC 9899:2018 (C17/C18) as the only C standard, verified by `__STDC_VERSION__`
 - [temporary-output-and-cleanup.md](./temporary-output-and-cleanup.md): disposable output safety boundary
 - [fork-adoption.md](./fork-adoption.md): mandatory identity and tailoring checklist of a template-derived repository

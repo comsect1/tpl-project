@@ -81,9 +81,16 @@ system headers are `arm_gnu` members.
 
 Nothing else is searched: no `LLVM_HOME`, no Android NDK, no PATH, no
 `IAR_*`, `VECTORCAST_DIR` or per-product variable, no default install path in
-code. Variables a vendor tool reads itself (for example `IAR_EWARM_PATH` for
-the IAR IDE) may stay set; a repository never reads them. A missing bundle,
-registry entry or member fails closed with what was pinned and a next step.
+code. The synchronized implementations below read exactly one environment
+variable, `COMSECT1_REFERENCE_TOOLS`. A repository's own build description (a
+CMake toolchain file, a `cmake -P` script, a build driver) takes a tool path
+only from those implementations; it may hold the resolved path in a CMake
+variable or pass it as a `-D` definition of its own naming (for example
+`IAR_ROOT`), and it reads no tool location from the environment (no
+`ENV{IAR_EWARM_PATH}`, no `ENV{IAR_ROOT}`). Variables a vendor tool reads
+itself (for example `IAR_EWARM_PATH` for the IAR IDE) may stay set on the
+machine. A missing bundle, registry entry or member fails closed with what was
+pinned and a next step.
 
 One implementation per language, synchronized with the pin and never copied
 by hand:
