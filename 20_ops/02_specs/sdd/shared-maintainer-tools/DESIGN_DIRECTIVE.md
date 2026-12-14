@@ -480,7 +480,7 @@ Product tests, unchanged in behaviour:
   commit.
 - Acceptance per product: the set of passed and skipped test ids before and
   after migration is identical (record both lists in
-  `20_ops/06_verification/maintainer_tools_migration.md` of the product).
+  `20_ops/04_verification/records/maintainer_tools_migration.md` of the product).
 
 Behaviour equivalence per product: run `gate.py --cell <cell> --target windows`,
 `native_gate.py` on one Cell, `build.py --cell <cell>` and (DCB)
@@ -605,7 +605,7 @@ maintainer tools at <baseline>", preceded by the before-run of section 8:
    (baseline from `local/template-baseline.md`, updated); delete the five
    product copies (shims replace them); run the DCB tool and Cell test
    commands; after-run and equivalence diff; record in
-   `20_ops/06_verification/maintainer_tools_migration.md`; update
+   `20_ops/04_verification/records/maintainer_tools_migration.md`; update
    `local/c-build-and-test.md` (path guard note) and `local/template-baseline.md`.
 10. HSB: sync; `maint_config.json` with `language: rust`; replace
     `cell_registry.py` by the shim; in `build.py` and `gate.py` replace the
@@ -645,7 +645,7 @@ DCB `prd-plt-data-comm-bridge-reboot` (`main`): `ea66275c` synchronizes the
 common instructions (4149c03 to 7c2cfc1, unchanged in dca7cbf); `333326a8`
 adopts the tools at `dca7cbf` (2,535 copied lines retired, replaced by 138
 shim lines and `maint_config.json`); the record is
-`20_ops/06_verification/maintainer_tools_migration.md`.
+`20_ops/04_verification/records/maintainer_tools_migration.md`.
 
 ### 14.2 Acceptance (DCB)
 

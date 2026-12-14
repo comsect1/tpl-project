@@ -44,7 +44,7 @@ screens).
      shared facilities), or across board/composition integration layers for
      `ASM`/multi-expression workspaces.
    - Build, configuration, and verification entrypoints (`CMakeLists.txt`,
-     `20_ops/tools/`, `20_ops/06_verification/wsb_unit.json`, etc.).
+     `20_ops/tools/`, `20_ops/04_verification/wsb_unit.json`, etc.).
 5. `## 3. Deliverables`
    Enumerate the **exact physical/logical artifacts** produced for consumers:
    artifact kind/axis, build or CMake/package target name, output file format
@@ -63,7 +63,7 @@ screens).
    State reproducible out-of-source verification commands (`comsect1-gate`,
    `gate.py`, `build.py`, CMake/IAR/C-SPY, the repository's own
    `20_ops/tools/` verification drivers, `text_format.py`) and relative Markdown links to existing repository
-   documents (`10_pkg/doc/`, `20_ops/06_verification/`, `README` indexes).
+   documents (`10_pkg/doc/`, `20_ops/04_verification/`, `README` indexes).
 8. `## 6. License`
    State the exact SPDX license expression the downstream owner declared
    ([licensing policy](./licensing-policy.md), adoption requirement 2; for

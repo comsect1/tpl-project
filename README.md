@@ -19,7 +19,7 @@ Comsect1 Platform products and components.
 
 - `10_pkg/`: Authored product or component inputs, Cell directories (`membrane/`,
   `contract/`, `core/`, `capability/` once instantiated), recipes, and tests.
-- `20_ops/`: Continuous workflow lifecycle (`01_inputs/` .. `10_release/`) and
+- `20_ops/`: Continuous workflow lifecycle (`01_inputs/` .. `05_release/`, plus `ref/`) and
   maintainer entrypoints (`20_ops/tools/{build.py,gate.py,native_gate.py,cross_build.py,cell_registry.py,text_format.py,comsect1_maint/}`).
 - `30_cert/`: Issued deliverables and verification records (`01_verification/` ..
   `04_release/`).
