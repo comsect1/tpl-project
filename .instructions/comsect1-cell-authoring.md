@@ -9,7 +9,7 @@ or local control-file placement.
 `comsect1.json` is the only Comsect1-authored control file inside a Cell. It
 contains only facts that a tool cannot derive from the governed tree, such as
 Cell kind, languages, selected conventions, feature roots, public identity
-surfaces, and composition intent.
+surfaces, and environment/projection intent.
 
 Do not create or update any of the following:
 
@@ -114,31 +114,45 @@ or derived relation.
   the Cell is built. Calls, effects, executable behavior, behavioral macros,
   derive-driven wire translation, mutable state, orchestration, and policy do
   not belong in `contract/`.
-- `xpt_` is exclusively outward-facing. A Cell's own Core and capabilities do
-  not call its membrane as an internal acquisition path. A public function is
-  defined in a `membrane/` artifact or in the declared composition artifact
-  `core/<product>_<cell>.c`, which includes its own membrane header
-  `membrane/xpt_<product>_<cell>.h` to define it. A membrane definition
-  calls `smo_` owners directly; a root definition calls `smo_` owners,
-  Cell-wide capability, or the Cell's own contract-declared required
-  operations. Only `membrane/xpt_*.h` declares it.
+- `xpt_` is exclusively outward-facing. `membrane/xpt_<product>_<cell>.h` is the
+  Cell's sole public declaration surface; `core/` and `capability/` headers
+  never declare outward public symbols, and `membrane/xpt_*.h` never includes
+  `core/` or `capability/`. Under zero-cost direct definition in C, a published
+  function (`<product>_<cell>_<verb>`) may be defined without `static` directly
+  in `core/.../smo_*.c` (with internal helpers `static` and `smo_*.h` only for
+  multi-`.c` internal sharing within a feature), in `capability/.../*.c`, or in
+  an optional `membrane/xpt_*.c` entry/wiring file; defining one in `rmp_*.c`,
+  `efx_*.c`, `cfg_*.c`, `dat_*.c`, or an unclassified `core/` file is forbidden.
+  Calls from `membrane/xpt_*` (and transitive internal helpers inside
+  `membrane/xpt_*`) to governed Cell artifacts target `smo_` owners,
+  `capability/` facilities (`csr_`, `csf_`, `csp_`, `chf_`, `cbf_`), or
+  admitted `contract/` required operations; direct calls to `rmp_`, `efx_`,
+  another membrane artifact, or unclassified helpers are forbidden. Under
+  MISRA C:2012 Rule 8.4, a `core/.../smo_*.c` or `capability/.../*.c` translation
+  unit defining at least one published function from `membrane/xpt_*.h` may
+  `#include` that specific `membrane/xpt_*.h` for prototype visibility; any
+  other `#include` of `membrane/xpt_*.h` from `core/` or `capability/` is
+  forbidden. Calls to a `membrane/xpt_*.c`-defined function from `core/` or
+  `capability/` are forbidden; calls to a `core/.../smo_*.c`-defined published
+  function (feature `F`) are admitted only from `smo_*` in the same feature
+  `F` (never from `rmp_`, `efx_`, `F2 != F`, or `capability/`); calls to a
+  `capability/.../*.c`-defined published function are admitted from `capability/`
+  or `membrane/xpt_*.c`, while `core/` reaches shared capability facilities via
+  `capability/` headers unless that `core/` file itself defines a published
+  function from that `membrane/xpt_*.h`.
 - `cfg_` and `dat_` are governed material, not disguised SEMANTIC_OWNER owners.
   They are passive: they call and reference no `smo_`, `rmp_`, or `efx_`
-  artifact. A table of role handlers is composition and belongs to the root,
-  which calls the owners directly.
+  artifact. A table of role handlers is wiring, not passive data; `smo_`,
+  `capability/`, or `membrane/xpt_*` call the owners directly.
 - `csr_`, `csf_`, `csp_`, `chf_`, and `cbf_` are classifications, not roles.
   They do not form a promotion ladder or imply allowed dependency directions.
 - A cross-feature interaction uses a role-less seam selected by meaning:
-  shared state through `csr_`, shared shapes through `pvo_`, explicit
-  composition through the root composition artifact
-  `core/<product>_<cell>.c`, and an independently justified mechanism through
-  a capability. A forwarding wrapper is not a seam.
-- The root composition artifact is one `.c` file with an optional same-stem
-  header, never split. It calls features; no `core/<feature>/` or
-  `capability/` artifact calls, declares, or includes it. A feature that
-  needs another feature's result receives it from the root, which sequences
-  both owners and passes the value, or through `csr_`, `pvo_`, or a Cell-wide
-  `csf_`/`csp_` facility.
+  shared state through `csr_`, shared shapes through `pvo_`, outward entry
+  and multi-feature wiring through `membrane/xpt_*`, and an independently
+  justified mechanism through a capability. A forwarding wrapper is not a seam.
+- A feature that needs another feature's result receives it from
+  `membrane/xpt_*`, which sequences both owners and passes the value, or
+  through `csr_`, `pvo_`, or a Cell-wide `csf_`/`csp_` facility.
 - Another Cell is consumed only through its `xpt_` membrane surface; its
   passive `contract/pvo_*` vocabulary is reached through that membrane's
   includes or the contract headers its SDK ships, never through `core/` or
@@ -149,8 +163,10 @@ or derived relation.
   defines them, keeps their spelling, and declares none of them in its own
   membrane; that include binds the Cell and is not consumption of it.
 - A membrane header never includes a `core/` or `capability/` header. It may
-  include the Cell's own `contract/` headers, the Cell's passive
-  bidirectional vocabulary.
+  include only the Cell's own outward boundary `contract/pvo_*` headers
+  required by its public declarations; internal cross-feature shared shapes
+  and internal contracts in `contract/` remain consumed by `core/` and
+  `capability/` only and are not included by `membrane/xpt_*.h`.
 
 ## Required decision procedure
 
@@ -174,14 +190,14 @@ Before creating, moving, or renaming an artifact:
 8. Choose `csr_`, `csf_`, or `csp_` only when state, service, or pipeline
    responsibility is genuinely shared across features. A feature-local
    external form remains `rmp_`; its decided effect remains `efx_`.
-9. Record only Cell identity, selected profiles, feature roots, public identity surfaces, and composition intent in `comsect1.json`.
+9. Record only Cell identity, selected profiles, feature roots, public identity surfaces, and environment/projection intent in `comsect1.json`.
 10. Reject a change that merely relabels, re-exports, forwards, or moves an edge
    to silence a finding. Importing an adopted representation once in the
    contract is not such a move: the crossing stays visible and accounted
    there.
 
 For Rust, a non-standard name under
-`composition_context.hosted_vocabularies[].packages` states exact Cell intent;
+`hosted_vocabularies[].packages` states exact Cell intent;
 it does not authorize an arbitrary package. Structural verification can account
 that package only where runtime Cargo facts prove the observing artifact has
 the same normal, nonoptional, non-path dependency applicable at every observed
@@ -208,8 +224,8 @@ manifests are available, structural verification seeds crate roots from exact
 package target entries and follows only parser-proven `mod`, inline-module, and `#[path]`
 mounts. A selected file that is neither a target entry nor reachable through
 that AST graph remains unresolved. Cargo facts establish build topology only;
-they never grant a zone, role, feature, dependency exception, or composition
-identity, and no `comsect1.json` member or sidecar may replace a missing bind.
+they never grant a zone, role, feature, or dependency exception, and no
+`comsect1.json` member or sidecar may replace a missing bind.
 
 A meaningful `smo_controller` that decides retry policy may call a replaceable
 `efx_controller_transport`; moving the retry policy into the effect execution and
