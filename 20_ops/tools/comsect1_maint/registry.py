@@ -761,15 +761,22 @@ class RustCell:
         return ordered
 
 
+# The manifest member of a code Cell that lists its hosted vocabularies, and the vocabulary of the SDK standard.
+HOSTED_VOCABULARIES = "hosted_vocabularies"
+STANDARD_VOCABULARY = "fnd-sdk-standard"
+
+
 def _declares_standard(manifest_path):
-    """Whether a Cell's comsect1.json names the fnd-sdk-standard among its hosted vocabularies."""
+    """Whether a Cell's comsect1.json names the fnd-sdk-standard among its hosted vocabularies: the top-level
+    member `hosted_vocabularies` (Comsect1 decision D31, which abolished `composition_context`)."""
     try:
         with open(manifest_path, "r", encoding="utf-8") as handle:
             manifest = json.load(handle)
     except (OSError, ValueError) as error:
         raise RegistryError("unreadable Cell manifest %s: %s" % (manifest_path, error))
-    vocabularies = manifest.get("composition_context", {}).get("hosted_vocabularies", [])
-    return any(isinstance(entry, dict) and entry.get("id") == "fnd-sdk-standard" for entry in vocabularies)
+    vocabularies = manifest.get(HOSTED_VOCABULARIES) if isinstance(manifest, dict) else None
+    return isinstance(vocabularies, list) and any(
+        isinstance(entry, dict) and entry.get("id") == STANDARD_VOCABULARY for entry in vocabularies)
 
 
 def _dependency_publication(manifest_path, name):

@@ -52,10 +52,23 @@ class GateTest(unittest.TestCase):
         self.assertEqual(build["definitions"], {"X": "1"})
         self.assertEqual(config["publications"][0]["inventory_member"], "sdk.swidtag")
 
+    def test_the_abolished_composition_context_member_declares_no_standard(self):
+        root = self.work.folder("abolished")
+        support.c_cell(root, "engine", "dcb", manifest={
+            "kind": "code", "composition_context": {"hosted_vocabularies": [{"id": "fnd-sdk-standard"}]}})
+        support.c_cell(root, "plain", "dcb", manifest={"kind": "code", "hosted_vocabularies": [{"id": "other"}]})
+        settings = support.product(root, "dcb", {"engine": support.c_entry("engine"), "plain": support.c_entry("plain")})
+        cells = registry.load_registry(settings)["cells"]
+        self.assertFalse(cells["engine"].adopts_standard)
+        self.assertFalse(cells["plain"].adopts_standard)
+
     def test_declared_in_repository_foundation_is_a_system_root_the_lane_admits(self):
         root = self.work.folder("declared")
+        # Decision D31: `hosted_vocabularies` is a top-level member of a code Cell's comsect1.json.
         support.c_cell(root, "engine", "dcb", manifest={
-            "cell": "engine", "composition_context": {"hosted_vocabularies": [{"id": "fnd-sdk-standard"}]}})
+            "kind": "code", "product": "dcb", "languages": ["c"],
+            "hosted_vocabularies": [{"id": "fnd-sdk-standard", "family": "library", "language": "c",
+                                     "headers": ["comsect1_provider.h"]}]})
         settings = support.product(root, "dcb", {"engine": support.c_entry("engine")})
         declared = "10_pkg/deps/fnd-platform-architecture"
         support.write(root / declared / "10_pkg" / "include" / "comsect1_provider.h", "/* standard */\n")
@@ -69,6 +82,7 @@ class GateTest(unittest.TestCase):
                 mock.patch.object(gate, "BASE_CONFIG", str(support.FIXTURES / "native_gate_config.json")), \
                 mock.patch.object(gate, "REPO_ROOT", str(root)):
             config = gate.derived_config(cell, "windows")
+        self.assertTrue(cell.adopts_standard)
         self.assertEqual(config["build"]["system_include_roots"], [include.replace("\\", "/")])
         with mock.patch.object(native_gate, "REPO_ROOT", pathlib.Path(str(root))):
             self.assertEqual(native_gate.system_directories(config),
